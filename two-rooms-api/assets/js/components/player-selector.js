@@ -160,10 +160,11 @@ export class PlayerSelector extends ComponentBase{
         }
 
         if(mode === this.MODES.MULTI){
-          this.mode = this.MODES.MULTI;
+          this.mode = this.MODES.MULTI;                            
         }else{
-          this.mode = this.MODES.SINGLE;
+          this.mode = this.MODES.SINGLE;          
         }
+        this.dispatchEvent(new PlayerListUpdateEvent(this.playerList))
     }
 
     handlePlayerListUpdate = (event) => {
