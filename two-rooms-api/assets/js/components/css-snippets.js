@@ -20,8 +20,7 @@ function buttonCSS(){
             letter-spacing: 0.15em;
             text-transform: uppercase;
 
-            cursor: pointer;
-            transition: all 150ms ease;
+            cursor: pointer;            
         }
 
         .button:hover {
@@ -80,4 +79,51 @@ function inputCSS(){
     return stylesheet;
 }
 
-export { buttonCSS, inputCSS }
+function borderCSS(){
+    let css = /*css*/`
+        .frame {
+            position: relative;
+        }
+
+        .frame::before,
+        .frame::after {
+            content: "";
+            position: absolute;
+            width: 24px;
+            height: 24px;
+            border: var(--border-thin);
+        }
+
+        .frame::before {
+            top: -8px;
+            left: -8px;
+            border-right: none;
+            border-bottom: none;
+        }
+
+        .frame::after {
+            bottom: -8px;
+            right: -8px;
+            border-left: none;
+            border-top: none;
+        }
+
+        .panel {
+            background: var(--color-panel);
+            padding: 2rem;
+            border: var(--border-thin);
+            border-radius: var(--radius);
+            box-shadow:
+                0 0 0 1px rgba(198, 168, 91, 0.15),
+                0 20px 40px rgba(0, 0, 0, 0.5);
+            max-width: 420px;
+            width: 100%;
+            }
+    `
+
+    let stylesheet = new CSSStyleSheet();
+    stylesheet.replaceSync(css);
+    return stylesheet;
+}
+
+export { buttonCSS, inputCSS, borderCSS }

@@ -11,5 +11,7 @@ export class ComponentBase extends HTMLElement{
 
         this.shadowRoot.appendChild(template.content.cloneNode(true));
         this.shadowRoot.adoptedStyleSheets = [styleSheet];
+
+        this.childComponents = {};
     }
 }

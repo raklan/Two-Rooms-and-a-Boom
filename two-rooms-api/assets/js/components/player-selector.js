@@ -1,8 +1,12 @@
 const html = /*html*/`
 <div id="select-backdrop">
-    <h3 id="select-title">Select a player to share cards with</h3>
-    <form id="player-select-form">    
-    </form>
+    <div id="select-container" class="panel frame">
+      <h3 id="select-title"></h3>
+      <button id="close-icon" class="button">&#x2715;</button>
+      <form id="player-select-form">
+          <div id="player-select-container" class="radio-group"></div>    
+      </form>
+    </div>
 </div>
 `
 
@@ -15,26 +19,107 @@ const css = /*css*/`
     z-index: 1000;
     background: rgba(0, 0, 0, 0.75);
 }
+
+#select-title {
+  font-family: var(--font-body);
+}
+
+#close-icon{
+  position: absolute;
+  top: 5px; 
+  right: 8px;
+  font-size: 21px;
+  cursor: pointer;
+
+  width: unset;
+  margin-top: unset;
+  padding: 0.3rem 0.5rem;
+  letter-spacing: unset;
+}
+
+.radio-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.radio-label {
+  display: flex;
+  align-items: center;
+  padding: 0.5em;
+  margin-bottom: 0.5em;
+  border: 1px solid var(--color-cream);
+  color: var(--color-gold-bright);
+  border-radius: 4px;
+  transition: background-color 0.2s, border-color 0.2s;
+  cursor: pointer;
+}
+
+.radio-input {
+  position: absolute;
+  opacity: 0;
+}
+
+.radio-input:checked + .radio-label {
+  border-color: var(--color-gold);
+}
+
+.radio-input:focus + .radio-label {
+  outline: 2px solid var(--color-gold);
+}
+
+.radio-inner-circle {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  border: 2px solid #888;
+  border-radius: 50%;
+  margin-right: 0.5em;
+  transition: border-color 0.2s;
+  position: relative;
+}
+
+.radio-label:hover .radio-inner-circle {
+  border-color: #555;
+}
+
+.radio-input:checked + .radio-label .radio-inner-circle {
+  border-color: var(--color-gold);
+}
+
+.radio-input:checked + .radio-label .radio-inner-circle::after {
+  content: '';
+  display: block;
+  width: 0.5em;
+  height: 0.5em;
+  background-color: var(--color-gold);
+  border-radius: 50%;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
 `
 
 
 import { ComponentBase } from "./component-base.js";
 import { PlayerListUpdateEvent, PlayerSelectedEvent } from "./events.js";
+import { buttonCSS, borderCSS } from "./css-snippets.js";
 export class PlayerSelector extends ComponentBase{
-    static observedAttributes = ['title', 'show'];
+    static observedAttributes = ['header', 'show'];
     playerList = [];
     show = false;
 
     constructor(){
-        super(html, css)
+        super(html, css);
+
+        this.shadowRoot.adoptedStyleSheets.push(buttonCSS(), borderCSS())
     }
 
     connectedCallback(){
         this.shadowRoot.getElementById('player-select-form').addEventListener('submit', this.handlePlayerSelectFormSubmit);
+        this.shadowRoot.getElementById('close-icon').addEventListener('click', this.handleCloseClicked);
 
         this.addEventListener(PlayerListUpdateEvent.EVENT_NAME, this.handlePlayerListUpdate);        
-
-        this.dispatchEvent(new PlayerListUpdateEvent([{name: 'ryan', id: 1}, {name: 'christina', id: 2}]))
     }
 
     disconnectedCallback(){
@@ -42,7 +127,7 @@ export class PlayerSelector extends ComponentBase{
     }
 
     attributeChangedCallback(name, oldVal, newVal){        
-        let title = this.getAttribute('title');
+        let title = this.getAttribute('header');
         this.show = this.getAttribute('show') === true.toString();
 
         this.shadowRoot.getElementById('select-title').innerText = title;
@@ -57,7 +142,7 @@ export class PlayerSelector extends ComponentBase{
     handlePlayerListUpdate = (event) => {
         this.playerList = event.newPlayerList;
 
-        let form = this.shadowRoot.getElementById("player-select-form");
+        let form = this.shadowRoot.getElementById("player-select-container");
         form.replaceChildren();
         for(let player of this.playerList){
             let input = document.createElement('input');
@@ -65,16 +150,26 @@ export class PlayerSelector extends ComponentBase{
             input.id = `player-${player.id}`;
             input.name = 'player';
             input.value = player.id;
+            input.classList.add('radio-input');
             
             let label = document.createElement('label');
             label.setAttribute('for', input.id);
-            label.innerText = player.name;
+            label.classList.add('radio-label');
 
+            let innerCircle = document.createElement('span');
+            innerCircle.classList.add('radio-inner-circle');
+            label.appendChild(innerCircle);
+            
+            let text = document.createElement('span');
+            text.innerText = player.name;
+            label.appendChild(text);
+            
             form.appendChild(input);
             form.appendChild(label);
         }
         let button = document.createElement('button');
         button.innerText = 'Submit';
+        button.classList.add('button');    
         form.appendChild(button);
     }
 
@@ -90,6 +185,12 @@ export class PlayerSelector extends ComponentBase{
         this.parentElement.dispatchEvent(new PlayerSelectedEvent(player));
 
         this.setAttribute('show', false);
+    }
+
+    handleCloseClicked = (event) => {
+      event.preventDefault();
+
+      this.setAttribute('show', false);
     }
 }
 

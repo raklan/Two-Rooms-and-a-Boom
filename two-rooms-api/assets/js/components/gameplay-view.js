@@ -2,11 +2,11 @@ const html = /*html*/`
 <div id="view-container">
     <div id="timer-container">
         <timer-box id="round-timer"></timer-box>
-        <button id="start-round">Start Next Round</button>
+        <button id="start-round" class="button">Start Next Round</button>
     </div>
     <div id="controls">
-        <button id="show-card">See my Card</button>
-        <button id="card-share">Card Share</button>
+        <button id="show-card" class="button">See my Card</button>
+        <button id="card-share" class="button">Card Share</button>
     </div> 
     <div id="gameover-alert">
         <div style="border: 1px solid var(--color-gold); text-align: center; background-color: black; padding: 15px">
@@ -15,6 +15,7 @@ const html = /*html*/`
         </div>
     </div>
     <card-view id="card-view" team="blue" role="player" show="false"></card-view>   
+    <player-selector id="player-selector" show="false"></player-selector>
 </div>
 `;
 
@@ -34,9 +35,14 @@ const css = /*css*/`
 import { ComponentBase } from "./component-base.js";
 import { CardView } from "./card-view.js";
 import { TimerBox } from "./timer-box.js";
+import { PlayerSelector } from './player-selector.js';
+import { PlayerListUpdateEvent, PlayerSelectedEvent } from "./events.js";
+import { buttonCSS, borderCSS } from './css-snippets.js'
 export class GameplayView extends ComponentBase{
     constructor(){
         super(html, css);
+
+        this.shadowRoot.adoptedStyleSheets.push(buttonCSS(), borderCSS());
 
         this.playerId = null;
         this.isHost = false;
@@ -50,6 +56,13 @@ export class GameplayView extends ComponentBase{
 
         this.shadowRoot.getElementById("start-round").onclick = this.startNextRound;
         this.shadowRoot.getElementById("show-card").onclick = this.showCard;
+        this.shadowRoot.getElementById('card-share').onclick = this.cardShare;
+
+        this.childComponents = {
+            timerBox: this.shadowRoot.getElementById('round-timer'),
+            cardView: this.shadowRoot.getElementById('card-view'),
+            playerSelector: this.shadowRoot.getElementById('player-selector')
+        }
     }
 
     disconnectedCallback(){
@@ -99,9 +112,8 @@ export class GameplayView extends ComponentBase{
 
         this.roomPlayers = gameInfo.occupants.filter(el => el.id !== this.player.id);
 
-        let cardView = this.shadowRoot.getElementById("card-view");
-        cardView.setAttribute('team', this.player.team);
-        cardView.setAttribute('role', this.player.role);
+        this.childComponents.cardView.setAttribute('team', this.player.team);
+        this.childComponents.cardView.setAttribute('role', this.player.role);
 
         if(this.isHost){
             this.shadowRoot.getElementById("start-round").style.visibility = '';
@@ -115,9 +127,8 @@ export class GameplayView extends ComponentBase{
 
         this.player.room = roundData.room;
 
-        const timer = this.shadowRoot.getElementById("round-timer");
-        timer.setAttribute("round", roundData.roundNumber);
-        timer.setAttribute("round-length", roundData.roundLength);
+        this.childComponents.timerBox.setAttribute("round", roundData.roundNumber);
+        this.childComponents.timerBox.setAttribute("round-length", roundData.roundLength);
 
         this.shadowRoot.getElementById("start-round").style.visibility = 'hidden';
     }
@@ -146,8 +157,17 @@ export class GameplayView extends ComponentBase{
     }
 
     showCard = () => {
-        this.shadowRoot.getElementById("card-view").setAttribute("show", true);
+        this.childComponents.cardView.setAttribute("show", true);
     }
+
+    cardShare = () => {
+        this.childComponents.playerSelector.setAttribute('header', "Select player to share card with");
+        this.childComponents.playerSelector.setAttribute('show', true);
+
+        this.childComponents.playerSelector.dispatchEvent(new PlayerListUpdateEvent([...this.roomPlayers]))
+    }
+
+
 }
 
 customElements.define('gameplay-view', GameplayView);

@@ -37,7 +37,6 @@
 
         addEventListener('beforeunload', (event) => {
             console.log('leaving page, closing websocket connection');
-            sendWsMessage(ws, 'disconnect', {});
             ws.close();
         })        
     }
