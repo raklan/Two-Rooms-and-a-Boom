@@ -37,6 +37,10 @@ const css = /*css*/`
   letter-spacing: unset;
 }
 
+fieldset{
+  border: unset;
+}
+
 .radio-group {
   display: flex;
   flex-direction: column;
