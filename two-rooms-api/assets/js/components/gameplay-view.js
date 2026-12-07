@@ -69,6 +69,7 @@ export class GameplayView extends ComponentBase{
         ws.removeEventListener('message', this.handleWsMessage);
         ws.removeEventListener('error', this.handleWsError);
     }
+    
     handleWsMessage = (wsMsg) => {
         var message = JSON.parse(wsMsg.data);
 

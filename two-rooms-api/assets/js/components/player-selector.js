@@ -4,7 +4,7 @@ const html = /*html*/`
       <h3 id="select-title"></h3>
       <button id="close-icon" class="button">&#x2715;</button>
       <form id="player-select-form">
-          <div id="player-select-container" class="radio-group"></div>    
+          <fieldset id="player-select-container" class="radio-group"></fieldset>
       </form>
     </div>
 </div>
@@ -102,12 +102,20 @@ const css = /*css*/`
 
 
 import { ComponentBase } from "./component-base.js";
-import { PlayerListUpdateEvent, PlayerSelectedEvent } from "./events.js";
+import { PlayerListUpdateEvent, PlayerSelectedEvent, PlayerListSelectedEvent } from "./events.js";
 import { buttonCSS, borderCSS } from "./css-snippets.js";
 export class PlayerSelector extends ComponentBase{
-    static observedAttributes = ['header', 'show'];
+    static observedAttributes = ['header', 'show', 'mode'];
     playerList = [];
     show = false;
+    mode = 'single';
+
+    form = null;
+
+    MODES = {
+      SINGLE: 'single',
+      MULTI: 'multi'
+    }
 
     constructor(){
         super(html, css);
@@ -119,7 +127,12 @@ export class PlayerSelector extends ComponentBase{
         this.shadowRoot.getElementById('player-select-form').addEventListener('submit', this.handlePlayerSelectFormSubmit);
         this.shadowRoot.getElementById('close-icon').addEventListener('click', this.handleCloseClicked);
 
+        this.form = this.shadowRoot.getElementById('player-select-form');
+
         this.addEventListener(PlayerListUpdateEvent.EVENT_NAME, this.handlePlayerListUpdate);        
+
+        this.dispatchEvent(new PlayerListUpdateEvent([{name: 'ryan', id: 1}, {name: 'ryan2', id: 2}, {name: 'ryan3', id: 3}]))
+
     }
 
     disconnectedCallback(){
@@ -129,6 +142,7 @@ export class PlayerSelector extends ComponentBase{
     attributeChangedCallback(name, oldVal, newVal){        
         let title = this.getAttribute('header');
         this.show = this.getAttribute('show') === true.toString();
+        let mode = this.getAttribute('mode');
 
         this.shadowRoot.getElementById('select-title').innerText = title;
 
@@ -136,17 +150,30 @@ export class PlayerSelector extends ComponentBase{
             this.shadowRoot.getElementById("select-backdrop").style.visibility = 'visible';
         }else{
             this.shadowRoot.getElementById("select-backdrop").style.visibility = 'hidden';
+            for(const el of this.form.player.values()){
+              el.checked = false;
+            }
+        }
+
+        if(mode === this.MODES.MULTI){
+          this.mode = this.MODES.MULTI;
+        }else{
+          this.mode = this.MODES.SINGLE;
         }
     }
 
     handlePlayerListUpdate = (event) => {
         this.playerList = event.newPlayerList;
 
-        let form = this.shadowRoot.getElementById("player-select-container");
-        form.replaceChildren();
+        let container = this.shadowRoot.getElementById("player-select-container");
+        container.replaceChildren();
         for(let player of this.playerList){
             let input = document.createElement('input');
-            input.type = 'radio';
+            if(this.mode === this.MODES.MULTI){
+              input.type = 'checkbox';
+            }else{
+              input.type = 'radio';
+            }
             input.id = `player-${player.id}`;
             input.name = 'player';
             input.value = player.id;
@@ -164,27 +191,33 @@ export class PlayerSelector extends ComponentBase{
             text.innerText = player.name;
             label.appendChild(text);
             
-            form.appendChild(input);
-            form.appendChild(label);
+            container.appendChild(input);
+            container.appendChild(label);
         }
         let button = document.createElement('button');
         button.innerText = 'Submit';
         button.classList.add('button');    
-        form.appendChild(button);
+        container.appendChild(button);
     }
 
     handlePlayerSelectFormSubmit = (event) => {
         event.preventDefault();
-        
-        let form = this.shadowRoot.getElementById("player-select-form");
 
-        let selectedId = form['player'].value;
-        
-        let player = this.playerList.find(p => p.id == selectedId);
+        if(this.mode === this.MODES.MULTI){
+          let selectedPlayers = [];
+          for(const el of this.form.player.values()){
+            if(el.checked){
+              selectedPlayers.push(this.playerList.find(p => p.id == el.value))
+            }
+          }
+          this.parentElement.dispatchEvent(new PlayerListSelectedEvent(selectedPlayers));
+        }else{
+          let selectedId = this.form['player'].value;        
+          let player = this.playerList.find(p => p.id == selectedId);
+          this.parentElement.dispatchEvent(new PlayerSelectedEvent(player));
+        }
 
-        this.parentElement.dispatchEvent(new PlayerSelectedEvent(player));
-
-        this.setAttribute('show', false);
+        this.setAttribute('show', false);        
     }
 
     handleCloseClicked = (event) => {

@@ -34,4 +34,22 @@ class PlayerSelectedEvent extends CustomEvent{
     }
 }
 
-export { PlayerListUpdateEvent, PlayerSelectedEvent }
+class PlayerListSelectedEvent extends CustomEvent{
+    static EVENT_NAME = 'playerListSelected'
+    constructor(selectedPlayers){
+        super(
+            PlayerListSelectedEvent.EVENT_NAME,
+            {
+                detail: { selectedPlayers },
+                bubbles: true,
+                composed: true
+            }
+        )
+    }
+
+    get selectedPlayers(){
+        return this.detail.selectedPlayers;
+    }
+}
+
+export { PlayerListUpdateEvent, PlayerSelectedEvent, PlayerListSelectedEvent }
