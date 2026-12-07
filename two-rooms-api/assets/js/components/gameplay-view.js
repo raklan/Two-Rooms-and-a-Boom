@@ -7,6 +7,7 @@ const html = /*html*/`
     <div id="controls">
         <button id="show-card" class="button">See my Card</button>
         <button id="card-share" class="button">Card Share</button>
+        <button id="norminate-leader" class="button">Nominate a Room Leader</button>
     </div> 
     <div id="gameover-alert">
         <div style="border: 1px solid var(--color-gold); text-align: center; background-color: black; padding: 15px">
@@ -48,6 +49,7 @@ export class GameplayView extends ComponentBase{
         this.isHost = false;
         this.player = null;
         this.roomPlayers = [];
+        this.roomLeader = null;
     }
 
     connectedCallback(){
@@ -57,6 +59,7 @@ export class GameplayView extends ComponentBase{
         this.shadowRoot.getElementById("start-round").onclick = this.startNextRound;
         this.shadowRoot.getElementById("show-card").onclick = this.showCard;
         this.shadowRoot.getElementById('card-share').onclick = this.cardShare;
+        this.shadowRoot.getElementById('nominate-leader').onclick = this.openLeaderNomination;
 
         this.childComponents = {
             timerBox: this.shadowRoot.getElementById('round-timer'),
@@ -69,7 +72,7 @@ export class GameplayView extends ComponentBase{
         ws.removeEventListener('message', this.handleWsMessage);
         ws.removeEventListener('error', this.handleWsError);
     }
-    
+
     handleWsMessage = (wsMsg) => {
         var message = JSON.parse(wsMsg.data);
 
@@ -134,6 +137,11 @@ export class GameplayView extends ComponentBase{
         this.shadowRoot.getElementById("start-round").style.visibility = 'hidden';
     }
 
+    handleNewLeader(newLeader){
+        this.roomLeader = newLeader.newLeaderName;
+        showNotification(`Player '${this.roomLeader}' is now the Leader of your Room!`)
+    }
+
     handleRoundEnd(roundData){
         console.log('round ending', roundData);
 
@@ -164,11 +172,27 @@ export class GameplayView extends ComponentBase{
     cardShare = () => {
         this.childComponents.playerSelector.setAttribute('header', "Select player to share card with");
         this.childComponents.playerSelector.setAttribute('show', true);
+        this.childComponents.playerSelector.setAttribute('mode', 'single');
 
         this.childComponents.playerSelector.dispatchEvent(new PlayerListUpdateEvent([...this.roomPlayers]))
     }
 
+    openLeaderNomination = () => {
+        this.childComponents.playerSelector.setAttribute('header', "Select player to nominate as the Leader of your Room");
+        this.childComponents.playerSelector.setAttribute('show', true);
+        this.childComponents.playerSelector.setAttribute('mode', 'single');
+    
+        this.childComponents.playerSelector.dispatchEvent(new PlayerListUpdateEvent([...this.roomPlayers]));
 
+        this.addEventListener(PlayerSelectedEvent.EVENT_NAME, this.nominateLeader)
+    }
+
+    nominateLeader = (event) => {
+        console.log('nominating leader');
+        sendWsMessage(ws, 'NominateLeader', {
+            nominatedPlayerId: event.selectedPlayer.id
+        })
+    }
 }
 
 customElements.define('gameplay-view', GameplayView);
