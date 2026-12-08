@@ -4,10 +4,14 @@ const html = /*html*/`
         <timer-box id="round-timer"></timer-box>
         <button id="start-round" class="button">Start Next Round</button>
     </div>
+    <div id="room-info">
+        <h3 id="room-number"></h3>
+        <h4 id="room-leader">No Room Leader</h4>
+    </div>
     <div id="controls">
         <button id="show-card" class="button">See my Card</button>
         <button id="card-share" class="button">Card Share</button>
-        <button id="norminate-leader" class="button">Nominate a Room Leader</button>
+        <button id="nominate-leader" class="button">Nominate a Room Leader</button>
     </div> 
     <div id="gameover-alert">
         <div style="border: 1px solid var(--color-gold); text-align: center; background-color: black; padding: 15px">
@@ -15,8 +19,10 @@ const html = /*html*/`
             <a href="/" style="color: var(--color-gold)">Next</a>
         </div>
     </div>
-    <card-view id="card-view" team="blue" role="player" show="false"></card-view>   
+    <card-view id="card-view" team="blue" role="player" show="false" header="Your Role"></card-view>
+    <card-view id="shared-card" show="false"></card-view>
     <player-selector id="player-selector" show="false"></player-selector>
+    <vote-picker id="vote-picker" show="false"></vote-picker>
 </div>
 `;
 
@@ -37,7 +43,8 @@ import { ComponentBase } from "./component-base.js";
 import { CardView } from "./card-view.js";
 import { TimerBox } from "./timer-box.js";
 import { PlayerSelector } from './player-selector.js';
-import { PlayerListUpdateEvent, PlayerSelectedEvent } from "./events.js";
+import { VotePicker } from "./vote-picker.js";
+import { PlayerListUpdateEvent, PlayerSelectedEvent, VoteSubmittedEvent } from "./events.js";
 import { buttonCSS, borderCSS } from './css-snippets.js'
 export class GameplayView extends ComponentBase{
     constructor(){
@@ -50,6 +57,9 @@ export class GameplayView extends ComponentBase{
         this.player = null;
         this.roomPlayers = [];
         this.roomLeader = null;
+
+        this.playerSelectorHandler = this.playerSelectorDefault;        
+        this.votePickerHandler = this.votePickerDefault;
     }
 
     connectedCallback(){
@@ -58,13 +68,18 @@ export class GameplayView extends ComponentBase{
 
         this.shadowRoot.getElementById("start-round").onclick = this.startNextRound;
         this.shadowRoot.getElementById("show-card").onclick = this.showCard;
-        this.shadowRoot.getElementById('card-share').onclick = this.cardShare;
+        this.shadowRoot.getElementById('card-share').onclick = this.openCardShare;
         this.shadowRoot.getElementById('nominate-leader').onclick = this.openLeaderNomination;
+
+        this.addEventListener(PlayerSelectedEvent.EVENT_NAME, (event) => {this.playerSelectorHandler(event)});
+        this.addEventListener(VoteSubmittedEvent.EVENT_NAME, (event) => {this.votePickerHandler(event)});
 
         this.childComponents = {
             timerBox: this.shadowRoot.getElementById('round-timer'),
             cardView: this.shadowRoot.getElementById('card-view'),
-            playerSelector: this.shadowRoot.getElementById('player-selector')
+            sharedCard: this.shadowRoot.getElementById('shared-card'),
+            playerSelector: this.shadowRoot.getElementById('player-selector'),
+            votePicker: this.shadowRoot.getElementById('vote-picker')
         }
     }
 
@@ -85,6 +100,18 @@ export class GameplayView extends ComponentBase{
                 break;
             case 'RoundStart':
                 this.handleRoundStart(message.data);
+                break;
+            case 'NewLeader':
+                this.handleNewLeader(message.data);
+                break;
+            case 'PendingCardShare':
+                this.handlePendingCardShare(message.data);
+                break;
+            case 'SharedCard':
+                this.handleCardShareAccepted(message.data);
+                break;
+            case 'CardShareRejected':
+                this.handleCardShareRejected(message.data);
                 break;
             case 'RoundEnd':
                 this.handleRoundEnd(message.data);                
@@ -119,6 +146,8 @@ export class GameplayView extends ComponentBase{
         this.childComponents.cardView.setAttribute('team', this.player.team);
         this.childComponents.cardView.setAttribute('role', this.player.role);
 
+        this.shadowRoot.getElementById('room-number').innerText = `Room ${this.player.room}`;
+
         if(this.isHost){
             this.shadowRoot.getElementById("start-round").style.visibility = '';
         }else{
@@ -135,11 +164,31 @@ export class GameplayView extends ComponentBase{
         this.childComponents.timerBox.setAttribute("round-length", roundData.roundLength);
 
         this.shadowRoot.getElementById("start-round").style.visibility = 'hidden';
+        this.shadowRoot.getElementById('room-number').innerText = `Room ${this.player.room}`;
     }
 
     handleNewLeader(newLeader){
         this.roomLeader = newLeader.newLeaderName;
-        showNotification(`Player '${this.roomLeader}' is now the Leader of your Room!`)
+        this.shadowRoot.getElementById('room-leader').innerText = `Current Room Leader: ${this.roomLeader}`;
+        showNotification(`Player '${this.roomLeader}' is now the Leader of your Room!`, "New Leader")
+    }
+
+    handlePendingCardShare(pendingShare){
+        this.childComponents.votePicker.setAttribute('header', `Player '${pendingShare.fromName}' has requested to exchange full Card information (both Team and Role) with you. Accept?`);
+        this.childComponents.votePicker.setAttribute('show', true);
+        this.votePickerHandler = this.submitCardShareResponse;
+    }
+
+    handleCardShareAccepted(cardShareInfo){
+        this.childComponents.sharedCard.setAttribute('team', cardShareInfo.team);
+        this.childComponents.sharedCard.setAttribute('role', cardShareInfo.role);
+        this.childComponents.sharedCard.setAttribute('header', `Showing Role of Player '${cardShareInfo.fromPlayer}'`);
+        this.childComponents.sharedCard.setAttribute('show', true);
+        showNotification(`Your Card Share request was accepted! Player '${cardShareInfo.fromPlayer}' is a ${cardShareInfo.team} ${cardShareInfo.role}.`, 'Card Share Accepted')
+    }
+
+    handleCardShareRejected(){
+       showNotification('Your Card Share request was rejected!', 'Card Share Rejected') ;
     }
 
     handleRoundEnd(roundData){
@@ -150,6 +199,8 @@ export class GameplayView extends ComponentBase{
         }else{
             this.shadowRoot.getElementById("start-round").style.visibility = 'hidden';
         }
+
+        this.shadowRoot.getElementById('room-leader').innerText = 'No Room Leader'
     }
 
     handleGameOver(gameOverData){
@@ -168,13 +219,15 @@ export class GameplayView extends ComponentBase{
     showCard = () => {
         this.childComponents.cardView.setAttribute("show", true);
     }
-
-    cardShare = () => {
+    
+    openCardShare = () => {
         this.childComponents.playerSelector.setAttribute('header', "Select player to share card with");
         this.childComponents.playerSelector.setAttribute('show', true);
         this.childComponents.playerSelector.setAttribute('mode', 'single');
 
-        this.childComponents.playerSelector.dispatchEvent(new PlayerListUpdateEvent([...this.roomPlayers]))
+        this.childComponents.playerSelector.dispatchEvent(new PlayerListUpdateEvent([...this.roomPlayers]));
+
+        this.playerSelectorHandler = this.submitCardShare;
     }
 
     openLeaderNomination = () => {
@@ -184,7 +237,22 @@ export class GameplayView extends ComponentBase{
     
         this.childComponents.playerSelector.dispatchEvent(new PlayerListUpdateEvent([...this.roomPlayers]));
 
-        this.addEventListener(PlayerSelectedEvent.EVENT_NAME, this.nominateLeader)
+        this.playerSelectorHandler = this.nominateLeader;
+    }
+
+    //#region PlayerSelector handlers
+    playerSelectorDefault = (event) => {
+        console.warn('A PlayerSelectedEvent was fired, but no handler was set. Ignoring...', event);
+    }    
+
+    submitCardShare = (event) => {
+        console.log('sharing card');
+        sendWsMessage(ws, 'CardShare', {
+            shareWith: event.selectedPlayer.id,
+            shareFullCard: true
+        })
+
+        this.playerSelectorHandler = this.playerSelectorDefault;
     }
 
     nominateLeader = (event) => {
@@ -192,6 +260,23 @@ export class GameplayView extends ComponentBase{
         sendWsMessage(ws, 'NominateLeader', {
             nominatedPlayerId: event.selectedPlayer.id
         })
+
+        this.playerSelectorHandler = this.playerSelectorDefault;
+    }
+
+    //#endregion
+    //#region VotePicker Handlers
+    votePickerDefault = (event) => {
+        console.warn('A VoteSubbmited event was fired, but no handler was registered. Ignoring...', event)
+    }
+
+    submitCardShareResponse = (event) => {
+        console.log('responding to card share request');
+        sendWsMessage(ws, 'RespondCardShare', {
+            accept: event.vote
+        })
+
+        this.votePickerHandler = this.votePickerDefault;
     }
 }
 

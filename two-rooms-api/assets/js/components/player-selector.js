@@ -154,8 +154,10 @@ export class PlayerSelector extends ComponentBase{
             this.shadowRoot.getElementById("select-backdrop").style.visibility = 'visible';
         }else{
             this.shadowRoot.getElementById("select-backdrop").style.visibility = 'hidden';
-            for(const el of this.form.player.values()){
-              el.checked = false;
+            if(this.form && this.form.player.length > 0){
+              for(const el of this.form.player.values()){
+                el.checked = false;
+              }
             }
         }
 

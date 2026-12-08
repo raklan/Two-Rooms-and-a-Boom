@@ -58,7 +58,7 @@ func startGame(roomCode string, gameConfig Models.GameConfig) error {
 	// 	return gameState, err
 	// }
 	for i := range gameState.Players {
-		gameState.Players[i].Role = "player"
+		gameState.Players[i].Role = "Player"
 	}
 	assignStartingRooms(&gameState)
 
@@ -281,12 +281,18 @@ func nominateLeader(roomCode string, nominatedPlayerId string) error {
 
 	playersInRoom := gameState.GetPlayersInRoom(nominatedPlayer.Room)
 	if i := slices.IndexFunc(playersInRoom, func(p Models.Player) bool { return p.IsRoomLeader }); i != -1 {
-		err := fmt.Errorf("couldn't set player as leader - leader of room is already Player [%s]", playersInRoom[i].Name)
+		err := fmt.Errorf("couldn't set player as leader - leader of room is already Player '%s'", playersInRoom[i].Name)
 		LogError(funcLogPrefix, err)
 		return err
 	}
 
 	gameState.Players[nominatedPlayerIndex].IsRoomLeader = true
+
+	_, err = SaveGameStateToFs(gameState)
+	if err != nil {
+		LogError(funcLogPrefix, err)
+		return err
+	}
 
 	gamesClientsMutex.Lock()
 	defer gamesClientsMutex.Unlock()
@@ -573,6 +579,9 @@ func voteForUsurption(roomCode string, voterId string, vote bool) error {
 
 // #region CardShare
 func requestCardShare(roomCode string, fromId string, toId string, fullShare bool) error {
+	//TODO: If a player requests to card share with someone that
+	// already has a pending request with them,
+	// treat it as an acceptance straight away
 	funcLogPrefix := "==requestCardShare=="
 
 	log.Printf("%s received CardShare request from Player [%s] to Player [%s]\n", funcLogPrefix, fromId, toId)
@@ -614,6 +623,10 @@ func requestCardShare(roomCode string, fromId string, toId string, fullShare boo
 		return err
 	}
 
+	if _, exists := Models.PendingCardShares[roomCode]; !exists {
+		Models.PendingCardShares[roomCode] = make(map[int][]Models.PendingCardShare)
+	}
+
 	Models.PendingCardShares[roomCode][fromPlayer.Room] = append(roomCardShares, Models.PendingCardShare{
 		FromId:        fromPlayer.Id,
 		ToId:          toPlayer.Id,
@@ -653,7 +666,7 @@ func respondCardShare(roomCode string, respondingId string, accept bool) error {
 	}
 
 	Models.PendingCardSharesMutex.Lock()
-	defer Models.PendingAbdicationsMutex.Unlock()
+	defer Models.PendingCardSharesMutex.Unlock()
 
 	pendingRoomShares := Models.PendingCardShares[roomCode][responder.Room]
 	shareIndex := slices.IndexFunc(pendingRoomShares, func(el Models.PendingCardShare) bool { return el.ToId == responder.Id })
@@ -676,11 +689,11 @@ func respondCardShare(roomCode string, respondingId string, accept bool) error {
 
 		messageForRequester := Models.CardShare{
 			FromPlayer: responder.Name,
-			Team:       responder.Name,
+			Team:       responder.Team,
 		}
 		messageForResponder := Models.CardShare{
 			FromPlayer: requester.Name,
-			Team:       requester.Name,
+			Team:       requester.Team,
 		}
 		if shareRequest.ShareFullCard {
 			messageForRequester.Role = responder.Role
@@ -878,6 +891,7 @@ func assignStartingRooms(gameState *Models.GameState) {
 		} else {
 			gameState.Players[i].Room = 2
 		}
+		gameState.Players[i].Room = 1 //TODO: Remove after testing
 	}
 
 	log.Println("Starting rooms assigned. Note - player list ordering has been changed.")
@@ -1000,7 +1014,7 @@ func sendMessageToAllPlayersInRoom(lobby map[string]*websocket.Conn, gameState M
 	}
 }
 
-func cleanUpRoom(room map[string]*websocket.Conn, roomCode string) {
+func cleanUpRoom(room map[string]*websocket.Conn, roomCode string) { //TODO: Clean up pending action maps for this room
 	funcLogPrefix := "==cleanUpRoom=="
 	log.Printf("%s cleaning up Room {%s}", funcLogPrefix, roomCode)
 	closeMessage := Models.WebsocketMessage{
