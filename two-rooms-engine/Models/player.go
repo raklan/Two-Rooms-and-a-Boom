@@ -1,5 +1,7 @@
 package Models
 
+import "fmt"
+
 const (
 	PlayerTeam_Blue    = "Blue"
 	PlayerTeam_Red     = "Red"
@@ -21,4 +23,15 @@ type PlayerObscured struct {
 	Name         string `json:"name"`
 	Room         int    `json:"room"`
 	IsRoomLeader bool   `json:"isRoomLeader"`
+}
+
+func (p Player) GetOtherRoom() int {
+	switch p.Room {
+	case 1:
+		return 2
+	case 2:
+		return 1
+	default:
+		panic(fmt.Sprintf("Somehow, this Player '%s' has Room set to %d", p.Name, p.Room))
+	}
 }

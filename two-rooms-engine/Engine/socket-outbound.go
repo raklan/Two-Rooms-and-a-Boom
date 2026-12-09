@@ -5,6 +5,7 @@ import (
 	"log"
 	"math/rand"
 	"slices"
+	"strconv"
 	"time"
 	"tworoomsapi/Logging"
 	"tworoomsengine/Models"
@@ -49,8 +50,8 @@ func startGame(roomCode string, gameConfig Models.GameConfig) error {
 
 	gameState.CurrentRound = 1
 	gameState.GameConfig.NumRounds = 3
-	gameState.GameConfig.NumBlueTeam = 5 //TODO: don't hardcode
-	gameState.GameConfig.NumRedTeam = 5
+	gameState.GameConfig.NumBlueTeam = 3 //TODO: don't hardcode
+	gameState.GameConfig.NumRedTeam = 3
 
 	assignTeams(&gameState)
 	// if err := AssignRoles(&gameState, gameConfig.ActiveRoles, gameConfig.RequiredRoles); err != nil {
@@ -61,6 +62,22 @@ func startGame(roomCode string, gameConfig Models.GameConfig) error {
 		gameState.Players[i].Role = "Player"
 	}
 	assignStartingRooms(&gameState)
+
+	for i := range 4 { //TODO: Debug - Adds fake players
+		team := "Blue"
+		room := 1
+		if i >= 2 {
+			team = "Red"
+			room = 2
+		}
+		gameState.Players = append(gameState.Players, Models.Player{
+			Id:   "bot" + strconv.Itoa(i),
+			Name: "bot" + strconv.Itoa(i),
+			Team: team,
+			Role: "Player",
+			Room: room,
+		})
+	}
 
 	gameState, err = SaveGameStateToFs(gameState)
 	if err != nil {
@@ -202,6 +219,11 @@ func startNextRound(roomCode string) error {
 		gameState.Players[i].IsRoomLeader = false
 	}
 
+	_, err = SaveGameStateToFs(gameState)
+	if err != nil {
+		LogError(funcLogPrefix, err)
+	}
+
 	gamesClientsMutex.Lock()
 	defer gamesClientsMutex.Unlock()
 
@@ -216,11 +238,6 @@ func startNextRound(roomCode string) error {
 		}
 
 		gamesClients[roomCode][player.Id].WriteJSON(message)
-	}
-
-	_, err = SaveGameStateToFs(gameState)
-	if err != nil {
-		LogError(funcLogPrefix, err)
 	}
 
 	return nil
@@ -297,12 +314,16 @@ func nominateLeader(roomCode string, nominatedPlayerId string) error {
 	gamesClientsMutex.Lock()
 	defer gamesClientsMutex.Unlock()
 
-	sendMessageToAllPlayersInLobby(gamesClients[roomCode], Models.WebsocketMessage{
-		Type: Models.WebsocketMessage_NewLeader,
-		Data: Models.NewLeader{
-			NewLeaderName: nominatedPlayer.Name,
+	sendMessageToAllPlayersInRoom(gamesClients[roomCode],
+		gameState,
+		nominatedPlayer.Room,
+		Models.WebsocketMessage{
+			Type: Models.WebsocketMessage_NewLeader,
+			Data: Models.NewLeader{
+				NewLeaderName: nominatedPlayer.Name,
+			},
 		},
-	})
+	)
 
 	return nil
 }
@@ -764,7 +785,7 @@ func submitHostages(roomCode string, submittingPlayerId string, hostageIds []str
 	Models.PendingHostagesMutex.Lock()
 	defer Models.PendingHostagesMutex.Unlock()
 
-	if pendingExchange, exists := Models.PendingHostages[roomCode][leader.Room]; exists {
+	if pendingExchange, exists := Models.PendingHostages[roomCode][leader.GetOtherRoom()]; exists {
 		hostagesToSendToThisRoom := pendingExchange.HostageIds
 		hostagesToSendToOtherRoom := finalHostageList
 
@@ -792,6 +813,8 @@ func submitHostages(roomCode string, submittingPlayerId string, hostageIds []str
 			sentToOtherRoom = append(sentToOtherRoom, gameState.Players[hostageIndex].Name)
 		}
 
+		delete(Models.PendingHostages, roomCode)
+
 		gamesClientsMutex.Lock()
 		defer gamesClientsMutex.Unlock()
 		sendMessageToAllPlayersInLobby(gamesClients[roomCode], Models.WebsocketMessage{
@@ -810,6 +833,7 @@ func submitHostages(roomCode string, submittingPlayerId string, hostageIds []str
 			return err
 		}
 	} else {
+		Models.PendingHostages[roomCode] = make(map[int]Models.PendingHostageExchange)
 		Models.PendingHostages[roomCode][leader.Room] = Models.PendingHostageExchange{
 			Room:       leader.Room,
 			HostageIds: finalHostageList,
@@ -886,12 +910,11 @@ func assignStartingRooms(gameState *Models.GameState) {
 	slices.SortFunc(gameState.Players, func(p1 Models.Player, p2 Models.Player) int { return rand.Intn(100) - rand.Intn(100) })
 
 	for i := range gameState.Players {
-		if i <= len(gameState.Players)/2 {
+		if i < len(gameState.Players)/2 {
 			gameState.Players[i].Room = 1
 		} else {
 			gameState.Players[i].Room = 2
 		}
-		gameState.Players[i].Room = 1 //TODO: Remove after testing
 	}
 
 	log.Println("Starting rooms assigned. Note - player list ordering has been changed.")

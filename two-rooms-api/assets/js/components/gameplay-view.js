@@ -116,6 +116,9 @@ export class GameplayView extends ComponentBase{
             case 'RoundEnd':
                 this.handleRoundEnd(message.data);                
                 break;
+            case 'HostageExchangeComplete':
+                this.handleHostageExchangeComplete(message.data);
+                break;
             case 'GameOver':
                 this.handleGameOver(message.data);
                 break;
@@ -165,6 +168,8 @@ export class GameplayView extends ComponentBase{
 
         this.shadowRoot.getElementById("start-round").style.visibility = 'hidden';
         this.shadowRoot.getElementById('room-number').innerText = `Room ${this.player.room}`;
+
+        showNotification(`Round ${roundData.roundNumber} has started!`, 'Round Started')
     }
 
     handleNewLeader(newLeader){
@@ -193,6 +198,7 @@ export class GameplayView extends ComponentBase{
 
     handleRoundEnd(roundData){
         console.log('round ending', roundData);
+        showNotification('Round has ended. Now waiting for Room Leaders to submit hostage exchange', 'Round Over');
 
         if(this.isHost){
             this.shadowRoot.getElementById("start-round").style.visibility = 'visible';
@@ -200,7 +206,24 @@ export class GameplayView extends ComponentBase{
             this.shadowRoot.getElementById("start-round").style.visibility = 'hidden';
         }
 
-        this.shadowRoot.getElementById('room-leader').innerText = 'No Room Leader'
+        if(this.player.isRoomLeader){
+            this.openHostageExchange();
+        }
+    }
+    
+    handleHostageExchangeComplete(hostageData){
+        console.log('Sending the following hostages into these rooms:', hostageData);
+
+        if(hostageData.sentPlayers[1].includes(this.player.name)){
+            this.player.room = 1;
+        }else if(hostageData.sentPlayers[2].includes(this.player.name)){
+            this.player.room = 2;
+        }
+
+        showNotification(`The following players have been sent to Room 1: ${hostageData.sentPlayers[1].join(', ')}. The following players have been sent to Room 2: ${hostageData.sentPlayers[2].join(', ')}`, 'Hostage Exchange');
+
+        this.shadowRoot.getElementById('room-leader').innerText = 'No Room Leader';
+        this.shadowRoot.getElementById('room-number').innerText = `Room ${this.player.room}`;
     }
 
     handleGameOver(gameOverData){
@@ -240,6 +263,16 @@ export class GameplayView extends ComponentBase{
         this.playerSelectorHandler = this.nominateLeader;
     }
 
+    openHostageExchange = () => {
+        this.childComponents.playerSelector.setAttribute('header', "Select player to send to the other room");
+        this.childComponents.playerSelector.setAttribute('show', true);
+        this.childComponents.playerSelector.setAttribute('mode', 'single'); //TODO: set this based on number of players in lobby
+
+        this.childComponents.playerSelector.dispatchEvent(new PlayerListUpdateEvent([...this.roomPlayers]));
+
+        this.playerSelectorHandler = this.sendHostages;
+    }
+
     //#region PlayerSelector handlers
     playerSelectorDefault = (event) => {
         console.warn('A PlayerSelectedEvent was fired, but no handler was set. Ignoring...', event);
@@ -259,6 +292,15 @@ export class GameplayView extends ComponentBase{
         console.log('nominating leader');
         sendWsMessage(ws, 'NominateLeader', {
             nominatedPlayerId: event.selectedPlayer.id
+        })
+
+        this.playerSelectorHandler = this.playerSelectorDefault;
+    }
+
+    sendHostages = (event) => {
+        console.log('sending hostage');
+        sendWsMessage(ws, 'HostageExchange', {
+            players: [event.selectedPlayer.id]
         })
 
         this.playerSelectorHandler = this.playerSelectorDefault;
