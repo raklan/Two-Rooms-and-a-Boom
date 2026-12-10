@@ -13,6 +13,8 @@ import (
 	"github.com/gorilla/websocket"
 )
 
+var debugMode = false
+
 // Given an id to a Game defition, constructs and returns an initial GameState for it. This is essentially
 // how to start the game
 func startGame(roomCode string, gameConfig Models.GameConfig) error {
@@ -63,20 +65,23 @@ func startGame(roomCode string, gameConfig Models.GameConfig) error {
 	}
 	assignStartingRooms(&gameState)
 
-	for i := range 4 { //TODO: Debug - Adds fake players
-		team := "Blue"
-		room := 1
-		if i >= 2 {
-			team = "Red"
-			room = 2
+	//Debug - Adds fake players
+	if debugMode {
+		for i := range 4 {
+			team := "Blue"
+			room := 1
+			if i >= 2 {
+				team = "Red"
+				room = 2
+			}
+			gameState.Players = append(gameState.Players, Models.Player{
+				Id:   "bot" + strconv.Itoa(i),
+				Name: "bot" + strconv.Itoa(i),
+				Team: team,
+				Role: "Player",
+				Room: room,
+			})
 		}
-		gameState.Players = append(gameState.Players, Models.Player{
-			Id:   "bot" + strconv.Itoa(i),
-			Name: "bot" + strconv.Itoa(i),
-			Team: team,
-			Role: "Player",
-			Room: room,
-		})
 	}
 
 	gameState, err = SaveGameStateToFs(gameState)
@@ -205,9 +210,11 @@ func startNextRound(roomCode string) error {
 	}
 	log.Printf("%s round length will be %d seconds\n", funcLogPrefix, roundDurationSeconds)
 
-	//TODO: DEBUG STATEMENT
-	log.Printf("%s debug -- overriding round length to 30 seconds\n", funcLogPrefix)
-	roundDurationSeconds = 30
+	//DEBUG STATEMENT
+	if debugMode {
+		log.Printf("%s debug -- overriding round length to 30 seconds\n", funcLogPrefix)
+		roundDurationSeconds = 30
+	}
 
 	time.AfterFunc(time.Duration(roundDurationSeconds)*time.Second, func() {
 		endCurrentRound(gameState.Id, roomCode)
@@ -255,6 +262,7 @@ func endCurrentRound(gameStateId string, roomCode string) {
 
 	gameState.CurrentRound++
 	gamesClientsMutex.Lock()
+	defer gamesClientsMutex.Unlock()
 	if gameState.CurrentRound <= gameState.GameConfig.NumRounds {
 		log.Printf("%s Current round is now %d/%d\n", funcLogPrefix, gameState.CurrentRound, gameState.GameConfig.NumRounds)
 		sendMessageToAllPlayersInLobby(gamesClients[roomCode], Models.WebsocketMessage{
@@ -268,7 +276,6 @@ func endCurrentRound(gameStateId string, roomCode string) {
 			Data: Models.GameOver{},
 		})
 	}
-	gamesClientsMutex.Unlock()
 
 	_, err = SaveGameStateToFs(gameState)
 	if err != nil {
@@ -338,7 +345,7 @@ func abdicateLeadership(roomCode string, abdicatorId string, abdicateToId string
 		return err
 	}
 
-	abdicatorIndex, abdicator := gameState.GetPlayerById(abdicateToId)
+	abdicatorIndex, abdicator := gameState.GetPlayerById(abdicatorId)
 	if abdicatorIndex == -1 {
 		err := fmt.Errorf("could not find player with Id == [%s]", abdicatorId)
 		LogError(funcLogPrefix, err)
@@ -494,7 +501,11 @@ func usurpLeader(roomCode string, usurperId string, proposedLeaderId string) err
 	}
 
 	Models.PendingUsurptionsMutex.Lock()
-	defer Models.PendingAbdicationsMutex.Unlock()
+	defer Models.PendingUsurptionsMutex.Unlock()
+
+	if _, exists := Models.PendingUsurptions[roomCode]; !exists {
+		Models.PendingUsurptions[roomCode] = make(map[int]Models.PendingUsurption)
+	}
 
 	if _, exists := Models.PendingUsurptions[roomCode][usurper.Room]; exists {
 		err = fmt.Errorf("there is already a pending usurption in Room %d", usurper.Room)
@@ -506,6 +517,7 @@ func usurpLeader(roomCode string, usurperId string, proposedLeaderId string) err
 		VotesYes:           0,
 		VotesNo:            0,
 		ProposedLeaderName: proposedLeader.Name,
+		ProposedLeaderId:   proposedLeader.Id,
 	}
 
 	gamesClientsMutex.Lock()
@@ -543,7 +555,7 @@ func voteForUsurption(roomCode string, voterId string, vote bool) error {
 	}
 
 	Models.PendingUsurptionsMutex.Lock()
-	defer Models.PendingAbdicationsMutex.Unlock()
+	defer Models.PendingUsurptionsMutex.Unlock()
 
 	if currentVotes, exists := Models.PendingUsurptions[roomCode][voter.Room]; exists {
 		if vote {
@@ -551,12 +563,14 @@ func voteForUsurption(roomCode string, voterId string, vote bool) error {
 				VotesYes:           currentVotes.VotesYes + 1,
 				VotesNo:            currentVotes.VotesNo,
 				ProposedLeaderName: currentVotes.ProposedLeaderName,
+				ProposedLeaderId:   currentVotes.ProposedLeaderId,
 			}
 		} else {
 			Models.PendingUsurptions[roomCode][voter.Room] = Models.PendingUsurption{
 				VotesYes:           currentVotes.VotesYes,
 				VotesNo:            currentVotes.VotesNo + 1,
 				ProposedLeaderName: currentVotes.ProposedLeaderName,
+				ProposedLeaderId:   currentVotes.ProposedLeaderId,
 			}
 		}
 
@@ -573,6 +587,17 @@ func voteForUsurption(roomCode string, voterId string, vote bool) error {
 					Data: Models.NewLeader{
 						NewLeaderName: newVotes.ProposedLeaderName,
 					},
+				}
+
+				newLeaderIndex, newLeader := gameState.GetPlayerById(newVotes.ProposedLeaderId)
+				for index := range gameState.GetPlayersInRoom(newLeader.Room) {
+					gameState.Players[index].IsRoomLeader = false
+				}
+				gameState.Players[newLeaderIndex].IsRoomLeader = true
+
+				_, err = SaveGameStateToFs(gameState)
+				if err != nil {
+					LogError(funcLogPrefix, err)
 				}
 			} else {
 				messageToSend = Models.WebsocketMessage{
@@ -1048,6 +1073,7 @@ func cleanUpRoom(room map[string]*websocket.Conn, roomCode string) { //TODO: Cle
 	}
 
 	gamesClientsMutex.Lock()
+	defer gamesClientsMutex.Unlock()
 	//Send the messages to every player and stop tracking their connection
 	for playerId, conn := range room {
 		log.Printf("%s stopping tracking and closing connection for PlayerId %s", funcLogPrefix, playerId)
@@ -1062,7 +1088,6 @@ func cleanUpRoom(room map[string]*websocket.Conn, roomCode string) { //TODO: Cle
 	//Stop tracking the room
 	log.Printf("%s stopping tracking of Room {%s}", funcLogPrefix, roomCode)
 	delete(gamesClients, roomCode)
-	gamesClientsMutex.Unlock()
 	log.Printf("%s room successfully cleaned up", funcLogPrefix)
 }
 
@@ -1087,8 +1112,8 @@ func endPlayerConnection(roomCode string, playerId string, room map[string]*webs
 		conn.Close()
 		//Remove connection from lobby map so we don't try to send them any more messages
 		gamesClientsMutex.Lock()
+		defer gamesClientsMutex.Unlock()
 		delete(room, playerId)
-		gamesClientsMutex.Unlock()
 	}
 
 	return updatedLobby, nil

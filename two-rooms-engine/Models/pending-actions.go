@@ -15,6 +15,7 @@ type PendingUsurption struct {
 	VotesYes           int
 	VotesNo            int
 	ProposedLeaderName string
+	ProposedLeaderId   string
 }
 
 // map[roomCode][room#] -> PendingUsurption

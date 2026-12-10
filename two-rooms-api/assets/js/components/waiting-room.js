@@ -1,6 +1,7 @@
 const html = /*html*/`
 <div id="waiting-room-container">
     <div>
+        <h1 id="lobby-code"></h1>
         <h2>Players</h2>
         <div id="player-list">
             
@@ -113,6 +114,7 @@ export class WaitingRoom extends ComponentBase {
         }
 
         this.renderPlayerList(data.lobbyInfo.players);
+        this.shadowRoot.getElementById("lobby-code").innerText = data.lobbyInfo.roomCode;
     }
 
     handleGameInfo(data){

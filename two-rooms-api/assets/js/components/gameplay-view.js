@@ -3,9 +3,9 @@ const html = /*html*/`
     <div id="gameplay">    
         <div id="screen-left">
             <div id="leader-controls">
-                <button id="nominate-leader" class="button">Nominate a Room Leader</button>
-                <button id="abdicate-leadership" class="button">Abdicate Leadership</button>
-                <button id="usurp-leadership" class="button">Usurp Leader</button>
+                <button id="nominate-leader" class="button" style="display: none">Nominate a Room Leader</button>
+                <button id="abdicate-leadership" class="button" style="display: none">Abdicate Leadership</button>
+                <button id="usurp-leadership" class="button" style="display: none">Usurp Leader</button>
             </div>
         </div>
         <div id="screen-center">
@@ -149,6 +149,15 @@ export class GameplayView extends ComponentBase{
             case 'PendingAbdication':
                 this.handlePendingAbdication(message.data);
                 break;
+            case 'AbdicationRejected':
+                this.handleAbdicationRejected(message.data);
+                break;
+            case 'PendingUsurption':
+                this.handlePendingUsurption(message.data);
+                break;
+            case 'UsurptionFailed':
+                this.handleUsurptionFailed(message.data);
+                break;
             case 'PendingCardShare':
                 this.handlePendingCardShare(message.data);
                 break;
@@ -204,7 +213,7 @@ export class GameplayView extends ComponentBase{
     }
 
     handleRoundStart(roundData){
-        console.log('round starting', roundData)
+        console.log('round starting', roundData);
 
         this.player.room = roundData.room;
 
@@ -217,13 +226,26 @@ export class GameplayView extends ComponentBase{
         this.shadowRoot.getElementById("start-round").style.visibility = 'hidden';
         this.shadowRoot.getElementById('room-number').innerText = `Room ${this.player.room}`;
 
+        this.shadowRoot.getElementById("nominate-leader").style.display = '';
+        this.shadowRoot.getElementById('abdicate-leadership').style.display = 'none';
+        this.shadowRoot.getElementById('usurp-leadership').style.display = 'none';
+
         showNotification(`Round ${roundData.roundNumber} has started!`, 'Round Started')
     }
 
     handleNewLeader(newLeader){
         this.roomLeader = newLeader.newLeaderName;
         this.shadowRoot.getElementById('room-leader').innerText = `Current Room Leader: ${this.roomLeader}`;
-        showNotification(`Player '${this.roomLeader}' is now the Leader of your Room!`, "New Leader")
+        showNotification(`Player '${this.roomLeader}' is now the Leader of your Room!`, "New Leader");
+
+        this.shadowRoot.getElementById("nominate-leader").style.display = 'none';
+        if(this.roomLeader === this.player.name){
+            this.player.isRoomLeader = true;
+            this.shadowRoot.getElementById('abdicate-leadership').style.display = '';
+        }else{
+            this.player.isRoomLeader = false;
+            this.shadowRoot.getElementById('usurp-leadership').style.display = '';
+        }
     }
 
     handlePendingAbdication(pendingAbdication){
@@ -232,10 +254,18 @@ export class GameplayView extends ComponentBase{
         this.votePickerHandler = this.submitAbdicationResponse;
     }
 
+    handleAbdicationRejected(messageData){
+        showNotification('Your Abdication request was rejected', 'Abdication Rejected');
+    }
+
     handlePendingUsurption(pendingUsurption){
         this.childComponents.votePicker.setAttribute('header', `Player '${pendingUsurption.usurperName}' is attempting to usurp the current Room Leader ('${this.roomLeader}') and suggests player '${pendingUsurption.newLeaderName}' instead. Vote Yes or No.`);
         this.childComponents.votePicker.setAttribute('show', true);
         this.votePickerHandler = this.submitUsurptionVote;
+    }
+
+    handleUsurptionFailed(messageData){
+        showNotification('The Usurption attempt has failed!', 'Usurption Failed');
     }
 
     handlePendingCardShare(pendingShare){
