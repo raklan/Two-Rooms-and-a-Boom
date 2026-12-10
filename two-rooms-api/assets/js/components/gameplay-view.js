@@ -1,18 +1,33 @@
 const html = /*html*/`
-<div id="view-container">
-    <div id="timer-container">
-        <timer-box id="round-timer"></timer-box>
-        <button id="start-round" class="button">Start Next Round</button>
-    </div>
-    <div id="room-info">
-        <h3 id="room-number"></h3>
-        <h4 id="room-leader">No Room Leader</h4>
-    </div>
-    <div id="controls">
-        <button id="show-card" class="button">See my Card</button>
-        <button id="card-share" class="button">Card Share</button>
-        <button id="nominate-leader" class="button">Nominate a Room Leader</button>
-    </div> 
+<div id="view-container" style="width: 100%; height: 100%">
+    <div id="gameplay">    
+        <div id="screen-left">
+            <div id="leader-controls">
+                <button id="nominate-leader" class="button">Nominate a Room Leader</button>
+                <button id="abdicate-leadership" class="button">Abdicate Leadership</button>
+                <button id="usurp-leadership" class="button">Usurp Leader</button>
+            </div>
+        </div>
+        <div id="screen-center">
+            <div id="room-info" style="text-align: center">
+                <h3 id="room-number"></h3>
+                <h4 id="room-leader">No Room Leader</h4>
+            </div>
+            <div id="timer-container">
+                <timer-box id="round-timer"></timer-box>
+                <button id="start-round" class="button">Start Next Round</button>
+            </div>
+            <div id="my-info" style="align-self: flex-end">
+                <button id="show-card" class="button">See my Card</button>
+            </div>
+        </div>
+        <div id="screen-right">
+            <div id="share-controls">
+                <button id="card-share" class="button">Card Share</button>
+                <button id="color-share" class="button">Color Share</button>
+            </div>
+        </div> 
+    </div>       
     <div id="gameover-alert">
         <div style="border: 1px solid var(--color-gold); text-align: center; background-color: black; padding: 15px">
             <div id="victory">Your team won!</div>
@@ -36,6 +51,30 @@ const css = /*css*/`
     display: grid;
     place-items: center;
     visibility: hidden;
+}
+
+#timer-container{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+#gameplay{
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    height: 100%;
+}
+
+#screen-left{
+
+}
+
+#screen-right{
+
+}
+
+#screen-center{
+    display: grid;
 }
 `;
 
@@ -69,7 +108,10 @@ export class GameplayView extends ComponentBase{
         this.shadowRoot.getElementById("start-round").onclick = this.startNextRound;
         this.shadowRoot.getElementById("show-card").onclick = this.showCard;
         this.shadowRoot.getElementById('card-share').onclick = this.openCardShare;
+        this.shadowRoot.getElementById('color-share').onclick = this.openColorShare;
         this.shadowRoot.getElementById('nominate-leader').onclick = this.openLeaderNomination;
+        this.shadowRoot.getElementById('abdicate-leadership').onclick = this.openAbdication;
+        this.shadowRoot.getElementById('usurp-leadership').onclick = this.openUsurption;
 
         this.addEventListener(PlayerSelectedEvent.EVENT_NAME, (event) => {this.playerSelectorHandler(event)});
         this.addEventListener(VoteSubmittedEvent.EVENT_NAME, (event) => {this.votePickerHandler(event)});
@@ -103,6 +145,9 @@ export class GameplayView extends ComponentBase{
                 break;
             case 'NewLeader':
                 this.handleNewLeader(message.data);
+                break;
+            case 'PendingAbdication':
+                this.handlePendingAbdication(message.data);
                 break;
             case 'PendingCardShare':
                 this.handlePendingCardShare(message.data);
@@ -163,8 +208,11 @@ export class GameplayView extends ComponentBase{
 
         this.player.room = roundData.room;
 
-        this.childComponents.timerBox.setAttribute("round", roundData.roundNumber);
         this.childComponents.timerBox.setAttribute("round-length", roundData.roundLength);
+        this.childComponents.timerBox.setAttribute("round", roundData.roundNumber);
+
+        this.childComponents.timerBox.resetTimer();
+        this.childComponents.timerBox.startTimer();
 
         this.shadowRoot.getElementById("start-round").style.visibility = 'hidden';
         this.shadowRoot.getElementById('room-number').innerText = `Room ${this.player.room}`;
@@ -178,8 +226,20 @@ export class GameplayView extends ComponentBase{
         showNotification(`Player '${this.roomLeader}' is now the Leader of your Room!`, "New Leader")
     }
 
+    handlePendingAbdication(pendingAbdication){
+        this.childComponents.votePicker.setAttribute('header', `Player '${pendingAbdication.from}' would like to abdicate Room Leadership to you. Accept?`);
+        this.childComponents.votePicker.setAttribute('show', true);
+        this.votePickerHandler = this.submitAbdicationResponse;
+    }
+
+    handlePendingUsurption(pendingUsurption){
+        this.childComponents.votePicker.setAttribute('header', `Player '${pendingUsurption.usurperName}' is attempting to usurp the current Room Leader ('${this.roomLeader}') and suggests player '${pendingUsurption.newLeaderName}' instead. Vote Yes or No.`);
+        this.childComponents.votePicker.setAttribute('show', true);
+        this.votePickerHandler = this.submitUsurptionVote;
+    }
+
     handlePendingCardShare(pendingShare){
-        this.childComponents.votePicker.setAttribute('header', `Player '${pendingShare.fromName}' has requested to exchange full Card information (both Team and Role) with you. Accept?`);
+        this.childComponents.votePicker.setAttribute('header', `Player '${pendingShare.fromName}' has requested to exchange ${pendingShare.fullShare ? 'full Card information (both Team and Role)' : 'team information'} with you. Accept?`);
         this.childComponents.votePicker.setAttribute('show', true);
         this.votePickerHandler = this.submitCardShareResponse;
     }
@@ -244,23 +304,23 @@ export class GameplayView extends ComponentBase{
     }
     
     openCardShare = () => {
-        this.childComponents.playerSelector.setAttribute('header', "Select player to share card with");
-        this.childComponents.playerSelector.setAttribute('show', true);
-        this.childComponents.playerSelector.setAttribute('mode', 'single');
+        this.openPlayerSelector("Select player to share card with", this.submitCardShare);
+    }
 
-        this.childComponents.playerSelector.dispatchEvent(new PlayerListUpdateEvent([...this.roomPlayers]));
-
-        this.playerSelectorHandler = this.submitCardShare;
+    openColorShare = () => {
+        this.openPlayerSelector('Select player to share team information with', this.submitColorShare);
     }
 
     openLeaderNomination = () => {
-        this.childComponents.playerSelector.setAttribute('header', "Select player to nominate as the Leader of your Room");
-        this.childComponents.playerSelector.setAttribute('show', true);
-        this.childComponents.playerSelector.setAttribute('mode', 'single');
-    
-        this.childComponents.playerSelector.dispatchEvent(new PlayerListUpdateEvent([...this.roomPlayers]));
+        this.openPlayerSelector('Select player to nominate as the Leader of your Room', this.nominateLeader);        
+    }
 
-        this.playerSelectorHandler = this.nominateLeader;
+    openAbdication = () => {
+        this.openPlayerSelector('Select player to abdicate leadership to', this.submitAbdication);
+    }
+
+    openUsurption = () => {
+        this.openPlayerSelector('Select player to vote for as new Leader of your Room', this.submitUsurption);
     }
 
     openHostageExchange = () => {
@@ -283,7 +343,17 @@ export class GameplayView extends ComponentBase{
         sendWsMessage(ws, 'CardShare', {
             shareWith: event.selectedPlayer.id,
             shareFullCard: true
-        })
+        });
+
+        this.playerSelectorHandler = this.playerSelectorDefault;
+    }
+
+    submitColorShare = (event) => {
+        console.log('sharing team info');
+        sendWsMessage(ws, 'CardShare', {
+            shareWith: event.selectedPlayer.id,
+            shareFullCard: false
+        });
 
         this.playerSelectorHandler = this.playerSelectorDefault;
     }
@@ -292,9 +362,27 @@ export class GameplayView extends ComponentBase{
         console.log('nominating leader');
         sendWsMessage(ws, 'NominateLeader', {
             nominatedPlayerId: event.selectedPlayer.id
-        })
+        });
 
         this.playerSelectorHandler = this.playerSelectorDefault;
+    }
+
+    submitAbdication = (event) => {
+        console.log("abdicating leadership");
+        sendWsMessage(ws, 'Abdicate', {
+            nominatedPlayerId: event.selectedPlayer.id
+        });
+
+        this.playerSelectorHandler = this.playerSelectorDefault
+    }
+
+    submitUsurption = (event) => {
+        console.log('submitting usurption');
+        sendWsMessage(ws, 'Usurp', {
+            nominatedPlayerId: event.selectedPlayer.id
+        });
+
+        this.playerSelectorHandler = this.playerSelectorDefault
     }
 
     sendHostages = (event) => {
@@ -316,10 +404,41 @@ export class GameplayView extends ComponentBase{
         console.log('responding to card share request');
         sendWsMessage(ws, 'RespondCardShare', {
             accept: event.vote
-        })
+        });
 
         this.votePickerHandler = this.votePickerDefault;
     }
+
+    submitAbdicationResponse = (event) => {
+        console.log('responding to abdication')
+        sendWsMessage(ws, 'RespondAbdication', {
+            accept: event.vote
+        });
+
+        this.votePickerHandler = this.votePickerDefault;
+    }
+
+    submitUsurptionVote = (event) => {
+        console.log('submitting usurption vote')
+        sendWsMessage(ws, 'UsurpVote', {
+            vote: event.vote
+        });
+
+        this.votePickerHandler = this.votePickerDefault;
+    }
+
+    //#endregion
+    //#region Helpers
+    openPlayerSelector(message, callback, mode = 'single'){
+        this.childComponents.playerSelector.setAttribute('header', message);
+        this.childComponents.playerSelector.setAttribute('show', true);
+        this.childComponents.playerSelector.setAttribute('mode', mode);
+    
+        this.childComponents.playerSelector.dispatchEvent(new PlayerListUpdateEvent([...this.roomPlayers]));
+
+        this.playerSelectorHandler = callback;
+    }
+    //#endregion
 }
 
 customElements.define('gameplay-view', GameplayView);

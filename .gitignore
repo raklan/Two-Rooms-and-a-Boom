@@ -1,4 +1,5 @@
 logs/*.log
 lobbies/*.json
 gameStates/*.json
+recaps/*.json
 two-rooms-api/assets/html/testbed.html
