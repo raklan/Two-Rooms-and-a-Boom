@@ -56,13 +56,11 @@ func startGame(roomCode string, gameConfig Models.GameConfig) error {
 	gameState.GameConfig.NumRedTeam = 3
 
 	assignTeams(&gameState)
+	assignRoles(&gameState)
 	// if err := AssignRoles(&gameState, gameConfig.ActiveRoles, gameConfig.RequiredRoles); err != nil {
 	// 	LogError(funcLogPrefix, err)
 	// 	return gameState, err
 	// }
-	for i := range gameState.Players {
-		gameState.Players[i].Role = "Player"
-	}
 	assignStartingRooms(&gameState)
 
 	//Debug - Adds fake players
@@ -238,9 +236,10 @@ func startNextRound(roomCode string) error {
 		message := Models.WebsocketMessage{
 			Type: Models.WebsocketMessage_RoundStart,
 			Data: Models.RoundStart{
-				RoundNumber: gameState.CurrentRound,
-				RoundLength: roundDurationSeconds,
-				Room:        player.Room,
+				RoundNumber:   gameState.CurrentRound,
+				RoundLength:   roundDurationSeconds,
+				Room:          player.Room,
+				RoomOccupants: gameState.GetObscuredPlayersInRoom(player.Room),
 			},
 		}
 
@@ -271,10 +270,25 @@ func endCurrentRound(gameStateId string, roomCode string) {
 		})
 	} else {
 		log.Printf("%s round (%d) has surpassed max rounds (%d)\n", funcLogPrefix, gameState.CurrentRound, gameState.GameConfig.NumRounds)
-		sendMessageToAllPlayersInLobby(gamesClients[roomCode], Models.WebsocketMessage{
-			Type: Models.WebsocketMessage_GameOver,
-			Data: Models.GameOver{},
-		})
+
+		for _, player := range gameState.Players {
+			playerWon, err := HasWon(player, gameState)
+			if err != nil {
+				LogError(funcLogPrefix, err)
+				continue
+			}
+
+			gamesClients[roomCode][player.Id].WriteJSON(Models.WebsocketMessage{
+				Type: Models.WebsocketMessage_GameOver,
+				Data: Models.GameOver{
+					Victory: playerWon == GameResult_Win,
+				},
+			})
+		}
+		// sendMessageToAllPlayersInLobby(gamesClients[roomCode], Models.WebsocketMessage{
+		// 	Type: Models.WebsocketMessage_GameOver,
+		// 	Data: Models.GameOver{},
+		// })
 	}
 
 	_, err = SaveGameStateToFs(gameState)
@@ -373,6 +387,10 @@ func abdicateLeadership(roomCode string, abdicatorId string, abdicateToId string
 
 	Models.PendingAbdicationsMutex.Lock()
 	defer Models.PendingAbdicationsMutex.Unlock()
+
+	if _, exists := Models.PendingAbdications[roomCode]; !exists {
+		Models.PendingAbdications[roomCode] = make(map[int]Models.PendingAbdication)
+	}
 
 	if _, exists := Models.PendingAbdications[roomCode][abdicator.Room]; exists {
 		err := fmt.Errorf("room already has a pending abdication from Player '%s' to Player '%s'", abdicator.Name, abdicateTo.Name)
@@ -943,6 +961,32 @@ func assignStartingRooms(gameState *Models.GameState) {
 	}
 
 	log.Println("Starting rooms assigned. Note - player list ordering has been changed.")
+}
+
+func assignRoles(gameState *Models.GameState) {
+	log.Println("Assigning roles")
+
+	assignedPresident := false
+	assignedBomber := false
+
+	for i, player := range gameState.Players {
+		if player.Team == Models.PlayerTeam_Blue {
+			if !assignedPresident {
+				gameState.Players[i].Role = "President"
+				assignedPresident = true
+			} else {
+				gameState.Players[i].Role = "Player"
+			}
+		}
+		if player.Team == Models.PlayerTeam_Red {
+			if !assignedBomber {
+				gameState.Players[i].Role = "Bomber"
+				assignedBomber = true
+			} else {
+				gameState.Players[i].Role = "Player"
+			}
+		}
+	}
 }
 
 // func AssignRoles(gameState *Models.GameState, activeRoles map[string]int, requiredRoles map[string]int) error {

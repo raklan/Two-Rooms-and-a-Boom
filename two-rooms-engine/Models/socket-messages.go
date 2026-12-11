@@ -92,7 +92,8 @@ type RoundStart struct {
 	//The length of time, in seconds, for which the round will run
 	RoundLength int `json:"roundLength"`
 	//The room which the recipient of the message is currently in
-	Room int `json:"room"`
+	Room          int              `json:"room"`
+	RoomOccupants []PlayerObscured `json:"roomOccupants"`
 }
 
 // A message to notify all players that a round has just ended

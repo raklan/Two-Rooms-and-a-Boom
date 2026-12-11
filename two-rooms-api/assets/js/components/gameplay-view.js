@@ -214,23 +214,24 @@ export class GameplayView extends ComponentBase{
 
     handleRoundStart(roundData){
         console.log('round starting', roundData);
-
+        this.childComponents.timerBox.resetTimer();
+        
         this.player.room = roundData.room;
-
+        this.roomPlayers = roundData.roomOccupants.filter(el => el.id !== this.player.id);
+        
         this.childComponents.timerBox.setAttribute("round-length", roundData.roundLength);
         this.childComponents.timerBox.setAttribute("round", roundData.roundNumber);
-
-        this.childComponents.timerBox.resetTimer();
-        this.childComponents.timerBox.startTimer();
-
+        
         this.shadowRoot.getElementById("start-round").style.visibility = 'hidden';
         this.shadowRoot.getElementById('room-number').innerText = `Room ${this.player.room}`;
-
+        
         this.shadowRoot.getElementById("nominate-leader").style.display = '';
         this.shadowRoot.getElementById('abdicate-leadership').style.display = 'none';
         this.shadowRoot.getElementById('usurp-leadership').style.display = 'none';
-
+        
         showNotification(`Round ${roundData.roundNumber} has started!`, 'Round Started')
+        
+        this.childComponents.timerBox.startTimer();
     }
 
     handleNewLeader(newLeader){

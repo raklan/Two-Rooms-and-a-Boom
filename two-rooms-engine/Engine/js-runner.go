@@ -1,0 +1,69 @@
+package Engine
+
+import (
+	"fmt"
+	"os"
+	"tworoomsengine/Models"
+
+	"github.com/dop251/goja"
+)
+
+const (
+	GameResult_Win     = 1
+	GameResult_Lose    = -1
+	GameResult_Pending = 0
+)
+
+func HasWon(player Models.Player, gameState Models.GameState) (int, error) {
+	vm, roleInstance, hasWonJavascript, err := getFunction(player, "hasWon")
+	if err != nil {
+		return 0, err
+	}
+
+	result, err := hasWonJavascript(roleInstance, vm.ToValue(player), vm.ToValue(gameState))
+	if err != nil {
+		return 0, fmt.Errorf("An error occured while running 'hasWon()' for Player '%s'", player.Name)
+	}
+
+	return int(result.ToInteger()), nil
+}
+
+func getFunction(player Models.Player, functionName string) (*goja.Runtime, *goja.Object, goja.Callable, error) {
+	var errorFunc = func(this goja.Value, args ...goja.Value) (goja.Value, error) { return goja.Undefined(), nil }
+
+	vm := goja.New()
+	vm.SetFieldNameMapper(goja.TagFieldNameMapper("json", true))
+
+	filePath := fmt.Sprintf("./roles/%s/%s.js", player.Team, player.Role)
+	file, err := os.ReadFile(filePath)
+	if err != nil {
+		fallbackFilePath := fmt.Sprintf("./roles/Common/%s.js", player.Role)
+		file, err = os.ReadFile(fallbackFilePath)
+
+		if err != nil {
+			return nil, nil, errorFunc, fmt.Errorf("Could not find script file for role of Player '%s'", player.Name)
+		}
+	}
+
+	utilsFile, err := os.ReadFile("./roles/utils.js")
+	vm.RunString(string(utilsFile))
+
+	vm.RunString(string(file))
+
+	constructor, ok := goja.AssertConstructor(vm.Get(player.Role))
+	if !ok {
+		return nil, nil, errorFunc, fmt.Errorf("Could not find constructor for role of Player '%s'", player.Name)
+	}
+
+	roleInstance, err := constructor(nil)
+	if err != nil {
+		return nil, nil, errorFunc, fmt.Errorf("Something went wrong trying to initialize role for Player '%s'", player.Name)
+	}
+
+	function, ok := goja.AssertFunction(roleInstance.Get(functionName))
+	if !ok {
+		return nil, nil, errorFunc, fmt.Errorf("Could not find function '%s' needed for Player '%s'", functionName, player.Name)
+	}
+
+	return vm, roleInstance, function, nil
+}
