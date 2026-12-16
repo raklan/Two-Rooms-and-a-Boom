@@ -3,8 +3,8 @@ const html = /*html*/`
     <div id="select-container" class="panel frame">
       <h3 id="select-title"></h3>
       <button id="close-icon" class="button">&#x2715;</button>
-      <form id="player-select-form">
-          <fieldset id="player-select-container" class="radio-group"></fieldset>
+      <form id="option-select-form">
+          <fieldset id="option-select-container" class="radio-group"></fieldset>
       </form>
     </div>
 </div>
@@ -106,15 +106,15 @@ fieldset{
 
 
 import { ComponentBase } from "./component-base.js";
-import { PlayerListUpdateEvent, PlayerSelectedEvent, PlayerListSelectedEvent } from "./events.js";
+import { ChoiceSelectedEvent, ChoiceListSelectedEvent } from "./events.js";
 import { buttonCSS, borderCSS } from "./css-snippets.js";
-export class PlayerSelector extends ComponentBase{
+export class OptionSelector extends ComponentBase{
     static observedAttributes = ['header', 'show', 'mode'];
-    playerList = [];
     show = false;
     mode = 'single';
 
-    form = null;
+    #form = null;
+    #options = [];
 
     MODES = {
       SINGLE: 'single',
@@ -128,19 +128,23 @@ export class PlayerSelector extends ComponentBase{
     }
 
     connectedCallback(){
-        this.shadowRoot.getElementById('player-select-form').addEventListener('submit', this.handlePlayerSelectFormSubmit);
+        this.shadowRoot.getElementById('option-select-form').addEventListener('submit', this.handleOptionSelectFormSubmit);
         this.shadowRoot.getElementById('close-icon').addEventListener('click', this.handleCloseClicked);
 
-        this.form = this.shadowRoot.getElementById('player-select-form');
-
-        this.addEventListener(PlayerListUpdateEvent.EVENT_NAME, this.handlePlayerListUpdate);        
-
-        this.dispatchEvent(new PlayerListUpdateEvent([{name: 'ryan', id: 1}, {name: 'ryan2', id: 2}, {name: 'ryan3', id: 3}]))
-
+        this.#form = this.shadowRoot.getElementById('option-select-form');
     }
 
     disconnectedCallback(){
-        this.removeEventListener(PlayerListUpdateEvent.EVENT_NAME, this.handlePlayerListUpdate);
+    }
+
+    get optionsList(){
+      return this.#options;
+    }
+
+    set optionsList(list) {
+      this.#options = list;
+
+      this.handleOptionsListUpdate();
     }
 
     attributeChangedCallback(name, oldVal, newVal){        
@@ -154,11 +158,6 @@ export class PlayerSelector extends ComponentBase{
             this.shadowRoot.getElementById("select-backdrop").style.visibility = 'visible';
         }else{
             this.shadowRoot.getElementById("select-backdrop").style.visibility = 'hidden';
-            if(this.form && this.form.player.length > 0){
-              for(const el of this.form.player.values()){
-                el.checked = false;
-              }
-            }
         }
 
         if(mode === this.MODES.MULTI){
@@ -166,24 +165,22 @@ export class PlayerSelector extends ComponentBase{
         }else{
           this.mode = this.MODES.SINGLE;          
         }
-        this.dispatchEvent(new PlayerListUpdateEvent(this.playerList))
+        this.handleOptionsListUpdate();
     }
 
-    handlePlayerListUpdate = (event) => {
-        this.playerList = event.newPlayerList;
-
-        let container = this.shadowRoot.getElementById("player-select-container");
+    handleOptionsListUpdate(){
+        let container = this.shadowRoot.getElementById("option-select-container");
         container.replaceChildren();
-        for(let player of this.playerList){
+        for(let choice of this.#options){
             let input = document.createElement('input');
             if(this.mode === this.MODES.MULTI){
               input.type = 'checkbox';
             }else{
               input.type = 'radio';
             }
-            input.id = `player-${player.id}`;
-            input.name = 'player';
-            input.value = player.id;
+            input.id = `choice-${choice.id}`;
+            input.name = 'choice';
+            input.value = choice.id;
             input.classList.add('radio-input');
             
             let label = document.createElement('label');
@@ -195,7 +192,7 @@ export class PlayerSelector extends ComponentBase{
             label.appendChild(innerCircle);
             
             let text = document.createElement('span');
-            text.innerText = player.name;
+            text.innerText = choice.name;
             label.appendChild(text);
             
             container.appendChild(input);
@@ -207,21 +204,21 @@ export class PlayerSelector extends ComponentBase{
         container.appendChild(button);
     }
 
-    handlePlayerSelectFormSubmit = (event) => {
+    handleOptionSelectFormSubmit = (event) => {
         event.preventDefault();
 
         if(this.mode === this.MODES.MULTI){
-          let selectedPlayers = [];
-          for(const el of this.form.player.values()){
+          let selectedChoices = [];
+          for(const el of this.#form.choice.values()){
             if(el.checked){
-              selectedPlayers.push(this.playerList.find(p => p.id == el.value))
+              selectedChoices.push(this.#options.find(p => p.id == el.value))
             }
           }
-          this.parentElement.dispatchEvent(new PlayerListSelectedEvent(selectedPlayers));
+          this.dispatchEvent(new ChoiceListSelectedEvent(selectedChoices));
         }else{
-          let selectedId = this.form['player'].value;        
-          let player = this.playerList.find(p => p.id == selectedId);
-          this.parentElement.dispatchEvent(new PlayerSelectedEvent(player));
+          let selectedId = this.#form['choice'].value;        
+          let selected = this.#options.find(p => p.id == selectedId);
+          this.dispatchEvent(new ChoiceSelectedEvent(selected));
         }
 
         this.setAttribute('show', false);        
@@ -234,4 +231,4 @@ export class PlayerSelector extends ComponentBase{
     }
 }
 
-customElements.define('player-selector', PlayerSelector)
+customElements.define('option-selector', OptionSelector)

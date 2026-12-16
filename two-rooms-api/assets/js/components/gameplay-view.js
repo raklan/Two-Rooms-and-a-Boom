@@ -36,7 +36,7 @@ const html = /*html*/`
     </div>
     <card-view id="card-view" team="blue" role="player" show="false" header="Your Role"></card-view>
     <card-view id="shared-card" show="false"></card-view>
-    <player-selector id="player-selector" show="false"></player-selector>
+    <option-selector id="option-selector" show="false"></option-selector>
     <vote-picker id="vote-picker" show="false"></vote-picker>
 </div>
 `;
@@ -79,11 +79,11 @@ const css = /*css*/`
 `;
 
 import { ComponentBase } from "./component-base.js";
-import { CardView } from "./card-view.js";
-import { TimerBox } from "./timer-box.js";
-import { PlayerSelector } from './player-selector.js';
-import { VotePicker } from "./vote-picker.js";
-import { PlayerListUpdateEvent, PlayerSelectedEvent, VoteSubmittedEvent } from "./events.js";
+import "./card-view.js";
+import "./timer-box.js";
+import './option-selector.js';
+import "./vote-picker.js";
+import { ChoiceSelectedEvent, VoteSubmittedEvent } from "./events.js";
 import { buttonCSS, borderCSS } from './css-snippets.js'
 export class GameplayView extends ComponentBase{
     constructor(){
@@ -97,7 +97,7 @@ export class GameplayView extends ComponentBase{
         this.roomPlayers = [];
         this.roomLeader = null;
 
-        this.playerSelectorHandler = this.playerSelectorDefault;        
+        this.optionSelectorHandler = this.optionSelectorDefault;        
         this.votePickerHandler = this.votePickerDefault;
     }
 
@@ -113,14 +113,14 @@ export class GameplayView extends ComponentBase{
         this.shadowRoot.getElementById('abdicate-leadership').onclick = this.openAbdication;
         this.shadowRoot.getElementById('usurp-leadership').onclick = this.openUsurption;
 
-        this.addEventListener(PlayerSelectedEvent.EVENT_NAME, (event) => {this.playerSelectorHandler(event)});
+        this.addEventListener(ChoiceSelectedEvent.EVENT_NAME, (event) => {this.optionSelectorHandler(event)});
         this.addEventListener(VoteSubmittedEvent.EVENT_NAME, (event) => {this.votePickerHandler(event)});
 
         this.childComponents = {
             timerBox: this.shadowRoot.getElementById('round-timer'),
             cardView: this.shadowRoot.getElementById('card-view'),
             sharedCard: this.shadowRoot.getElementById('shared-card'),
-            playerSelector: this.shadowRoot.getElementById('player-selector'),
+            optionSelector: this.shadowRoot.getElementById('option-selector'),
             votePicker: this.shadowRoot.getElementById('vote-picker')
         }
     }
@@ -335,94 +335,94 @@ export class GameplayView extends ComponentBase{
     }
     
     openCardShare = () => {
-        this.openPlayerSelector("Select player to share card with", this.submitCardShare);
+        this.openOptionSelector("Select player to share card with", this.submitCardShare);
     }
 
     openColorShare = () => {
-        this.openPlayerSelector('Select player to share team information with', this.submitColorShare);
+        this.openOptionSelector('Select player to share team information with', this.submitColorShare);
     }
 
     openLeaderNomination = () => {
-        this.openPlayerSelector('Select player to nominate as the Leader of your Room', this.nominateLeader);        
+        this.openOptionSelector('Select player to nominate as the Leader of your Room', this.nominateLeader);        
     }
 
     openAbdication = () => {
-        this.openPlayerSelector('Select player to abdicate leadership to', this.submitAbdication);
+        this.openOptionSelector('Select player to abdicate leadership to', this.submitAbdication);
     }
 
     openUsurption = () => {
-        this.openPlayerSelector('Select player to vote for as new Leader of your Room', this.submitUsurption);
+        this.openOptionSelector('Select player to vote for as new Leader of your Room', this.submitUsurption);
     }
 
     openHostageExchange = () => {
-        this.childComponents.playerSelector.setAttribute('header', "Select player to send to the other room");
-        this.childComponents.playerSelector.setAttribute('show', true);
-        this.childComponents.playerSelector.setAttribute('mode', 'single'); //TODO: set this based on number of players in lobby
+        this.childComponents.optionSelector.setAttribute('header', "Select player to send to the other room");
+        this.childComponents.optionSelector.setAttribute('show', true);
+        this.childComponents.optionSelector.setAttribute('mode', 'single'); //TODO: set this based on number of players in lobby
 
-        this.childComponents.playerSelector.dispatchEvent(new PlayerListUpdateEvent([...this.roomPlayers]));
+        this.childComponents.optionSelector.optionsList = [...this.roomPlayers];
 
-        this.playerSelectorHandler = this.sendHostages;
+        this.optionSelectorHandler = this.sendHostages;
     }
 
-    //#region PlayerSelector handlers
-    playerSelectorDefault = (event) => {
-        console.warn('A PlayerSelectedEvent was fired, but no handler was set. Ignoring...', event);
+    //#region OptionSelector handlers
+    optionSelectorDefault = (event) => {
+        console.warn('A ChoiceSelectedEvent was fired, but no handler was set. Ignoring...', event);
     }    
 
     submitCardShare = (event) => {
         console.log('sharing card');
         sendWsMessage(ws, 'CardShare', {
-            shareWith: event.selectedPlayer.id,
+            shareWith: event.selectedChoice.id,
             shareFullCard: true
         });
 
-        this.playerSelectorHandler = this.playerSelectorDefault;
+        this.optionSelectorHandler = this.optionSelectorDefault;
     }
 
     submitColorShare = (event) => {
         console.log('sharing team info');
         sendWsMessage(ws, 'CardShare', {
-            shareWith: event.selectedPlayer.id,
+            shareWith: event.selectedChoice.id,
             shareFullCard: false
         });
 
-        this.playerSelectorHandler = this.playerSelectorDefault;
+        this.optionSelectorHandler = this.optionSelectorDefault;
     }
 
     nominateLeader = (event) => {
         console.log('nominating leader');
         sendWsMessage(ws, 'NominateLeader', {
-            nominatedPlayerId: event.selectedPlayer.id
+            nominatedPlayerId: event.selectedChoice.id
         });
 
-        this.playerSelectorHandler = this.playerSelectorDefault;
+        this.optionSelectorHandler = this.optionSelectorDefault;
     }
 
     submitAbdication = (event) => {
         console.log("abdicating leadership");
         sendWsMessage(ws, 'Abdicate', {
-            nominatedPlayerId: event.selectedPlayer.id
+            nominatedPlayerId: event.selectedChoice.id
         });
 
-        this.playerSelectorHandler = this.playerSelectorDefault
+        this.optionSelectorHandler = this.optionSelectorDefault
     }
 
     submitUsurption = (event) => {
         console.log('submitting usurption');
         sendWsMessage(ws, 'Usurp', {
-            nominatedPlayerId: event.selectedPlayer.id
+            nominatedPlayerId: event.selectedChoice.id
         });
 
-        this.playerSelectorHandler = this.playerSelectorDefault
+        this.optionSelectorHandler = this.optionSelectorDefault
     }
 
     sendHostages = (event) => {
         console.log('sending hostage');
         sendWsMessage(ws, 'HostageExchange', {
-            players: [event.selectedPlayer.id]
+            players: [event.selectedChoice.id]
         })
 
-        this.playerSelectorHandler = this.playerSelectorDefault;
+        this.optionSelectorHandler = this.optionSelectorDefault;
     }
 
     //#endregion
@@ -460,14 +460,14 @@ export class GameplayView extends ComponentBase{
 
     //#endregion
     //#region Helpers
-    openPlayerSelector(message, callback, mode = 'single'){
-        this.childComponents.playerSelector.setAttribute('header', message);
-        this.childComponents.playerSelector.setAttribute('show', true);
-        this.childComponents.playerSelector.setAttribute('mode', mode);
+    openOptionSelector(message, callback, mode = 'single'){
+        this.childComponents.optionSelector.setAttribute('header', message);
+        this.childComponents.optionSelector.setAttribute('show', true);
+        this.childComponents.optionSelector.setAttribute('mode', mode);
     
-        this.childComponents.playerSelector.dispatchEvent(new PlayerListUpdateEvent([...this.roomPlayers]));
+        this.childComponents.optionSelector.optionsList = [...this.roomPlayers];
 
-        this.playerSelectorHandler = callback;
+        this.optionSelectorHandler = callback;
     }
     //#endregion
 }

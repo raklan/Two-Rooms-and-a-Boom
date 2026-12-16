@@ -934,7 +934,7 @@ func assignTeams(gameState *Models.GameState) {
 			gameState.Players[index].Team = Models.PlayerTeam_Blue
 		} else {
 			if blueToAssign == 0 && redToAssign == 0 {
-				gameState.Players[index].Team = Models.PlayerTeam_Neutral
+				gameState.Players[index].Team = Models.PlayerTeam_Grey
 			}
 			if rand.Intn(2) == 0 {
 				gameState.Players[index].Team = Models.PlayerTeam_Blue

@@ -3,9 +3,9 @@ package Models
 import "fmt"
 
 const (
-	PlayerTeam_Blue    = "Blue"
-	PlayerTeam_Red     = "Red"
-	PlayerTeam_Neutral = "Neutral"
+	PlayerTeam_Blue = "Blue"
+	PlayerTeam_Red  = "Red"
+	PlayerTeam_Grey = "Grey"
 )
 
 type Player struct {

@@ -13,7 +13,7 @@ const Roles = Object.freeze({
 const Teams = Object.freeze({
     BLUE: 'Blue',
     RED: 'Red',
-    GRAY: 'Gray'
+    GREY: 'Grey'
 })
 
 

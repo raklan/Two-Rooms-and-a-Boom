@@ -1,54 +1,36 @@
-class PlayerListUpdateEvent extends CustomEvent{    
-    static EVENT_NAME = 'playerListUpdated'
-    constructor(newPlayerList){
+class ChoiceSelectedEvent extends CustomEvent{
+    static EVENT_NAME = 'choiceSelected'
+    constructor(selectedChoice){
         super(
-            PlayerListUpdateEvent.EVENT_NAME,
+            ChoiceSelectedEvent.EVENT_NAME,
             {
-                detail: { newPlayerList },
-                bubbles: true,
-                composed: true
-            }
-        );        
-    }
-
-    get newPlayerList(){
-        return this.detail.newPlayerList;
-    }
-}
-
-class PlayerSelectedEvent extends CustomEvent{
-    static EVENT_NAME = 'playerSelected'
-    constructor(selectedPlayer){
-        super(
-            PlayerSelectedEvent.EVENT_NAME,
-            {
-                detail: { selectedPlayer },
+                detail: { selectedChoice },
                 bubbles: true,
                 composed: true
             }
         )
     }
 
-    get selectedPlayer(){
-        return this.detail.selectedPlayer;
+    get selectedChoice(){
+        return this.detail.selectedChoice;
     }
 }
 
-class PlayerListSelectedEvent extends CustomEvent{
-    static EVENT_NAME = 'playerListSelected'
-    constructor(selectedPlayers){
+class ChoiceListSelectedEvent extends CustomEvent{
+    static EVENT_NAME = 'choiceListSelected'
+    constructor(selectedChoices){
         super(
-            PlayerListSelectedEvent.EVENT_NAME,
+            ChoiceListSelectedEvent.EVENT_NAME,
             {
-                detail: { selectedPlayers },
+                detail: { selectedChoices },
                 bubbles: true,
                 composed: true
             }
         )
     }
 
-    get selectedPlayers(){
-        return this.detail.selectedPlayers;
+    get selectedChoices(){
+        return this.detail.selectedChoices;
     }
 }
 
@@ -71,8 +53,7 @@ class VoteSubmittedEvent extends CustomEvent{
 }
 
 export { 
-    PlayerListUpdateEvent, 
-    PlayerSelectedEvent, 
-    PlayerListSelectedEvent, 
+    ChoiceSelectedEvent, 
+    ChoiceListSelectedEvent, 
     VoteSubmittedEvent
 }
