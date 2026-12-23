@@ -268,6 +268,27 @@ func endCurrentRound(gameStateId string, roomCode string) {
 			Type: Models.WebsocketMessage_RoundEnd,
 			Data: Models.RoundEnd{},
 		})
+
+		Models.PendingHostages[roomCode] = make(map[int]Models.PendingHostageExchange)
+		leaderPlayerNames := []string{}
+		nonLeaderPlayers := []Models.Player{}
+		for _, player := range gameState.Players {
+			if player.IsRoomLeader {
+				leaderPlayerNames = append(leaderPlayerNames, player.Name)
+			} else {
+				nonLeaderPlayers = append(nonLeaderPlayers, player)
+			}
+		}
+
+		for _, player := range nonLeaderPlayers {
+			gamesClients[roomCode][player.Id].WriteJSON(Models.WebsocketMessage{
+				Type: Models.WebsocketMessage_WaitingOnOthers,
+				Data: Models.WaitingOnOthers{
+					Message:    "Waiting for the following Room Leaders to submit hostages:",
+					WaitingFor: leaderPlayerNames,
+				},
+			})
+		}
 	} else {
 		log.Printf("%s round (%d) has surpassed max rounds (%d)\n", funcLogPrefix, gameState.CurrentRound, gameState.GameConfig.NumRounds)
 
@@ -876,10 +897,31 @@ func submitHostages(roomCode string, submittingPlayerId string, hostageIds []str
 			return err
 		}
 	} else {
-		Models.PendingHostages[roomCode] = make(map[int]Models.PendingHostageExchange)
 		Models.PendingHostages[roomCode][leader.Room] = Models.PendingHostageExchange{
 			Room:       leader.Room,
 			HostageIds: finalHostageList,
+			Submitted:  true,
+		}
+
+		waitingOnLeaders := []string{}
+		for _, player := range gameState.Players {
+			if player.IsRoomLeader {
+				if pendingExchange, exists := Models.PendingHostages[roomCode][player.Room]; exists && !pendingExchange.Submitted {
+					waitingOnLeaders = append(waitingOnLeaders, player.Name)
+				}
+			}
+		}
+
+		for _, player := range gameState.Players {
+			if !slices.Contains(waitingOnLeaders, player.Name) {
+				gamesClients[roomCode][player.Id].WriteJSON(Models.WebsocketMessage{
+					Type: Models.WebsocketMessage_WaitingOnOthers,
+					Data: Models.WaitingOnOthers{
+						Message:    "Waiting for the following Room Leaders to submit hostages:",
+						WaitingFor: waitingOnLeaders,
+					},
+				})
+			}
 		}
 	}
 

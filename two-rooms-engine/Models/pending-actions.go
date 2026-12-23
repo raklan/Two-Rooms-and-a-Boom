@@ -35,6 +35,7 @@ var PendingCardSharesMutex = sync.Mutex{}
 type PendingHostageExchange struct {
 	Room       int
 	HostageIds []string
+	Submitted  bool
 }
 
 var PendingHostages = make(map[string]map[int]PendingHostageExchange)

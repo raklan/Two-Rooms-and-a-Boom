@@ -29,6 +29,7 @@ const (
 	WebsocketMessage_CardShareRejected       = "CardShareRejected"
 	WebsocketMessage_CardShare               = "SharedCard"
 	WebsocketMessage_HostageExchangeComplete = "HostageExchangeComplete"
+	WebsocketMessage_WaitingOnOthers         = "WaitingOnOthers"
 )
 
 // A message sent from the server to a client. The frontend can check [Type] to determine how to parse the object in [Data]
@@ -127,6 +128,13 @@ type CardShare struct {
 type HostageExchangeResult struct {
 	// map[room] -> list of players now in that room
 	SentPlayers map[int][]string `json:"sentPlayers"`
+}
+
+type WaitingOnOthers struct {
+	//The message to display to players that receive this message
+	Message string `json:"message"`
+	//A list of entities recipients are currently waiting on
+	WaitingFor []string `json:"waitingFor"`
 }
 
 // If some message from a client causes any error, one of these is sent back to the client
