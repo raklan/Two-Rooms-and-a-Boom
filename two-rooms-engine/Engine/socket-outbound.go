@@ -269,14 +269,25 @@ func endCurrentRound(gameStateId string, roomCode string) {
 			Data: Models.RoundEnd{},
 		})
 
+		Models.PendingHostagesMutex.Lock()
+		defer Models.PendingHostagesMutex.Unlock()
+
 		Models.PendingHostages[roomCode] = make(map[int]Models.PendingHostageExchange)
-		leaderPlayerNames := []string{}
+		leaderPlayers := []Models.Player{}
 		nonLeaderPlayers := []Models.Player{}
 		for _, player := range gameState.Players {
 			if player.IsRoomLeader {
-				leaderPlayerNames = append(leaderPlayerNames, player.Name)
+				leaderPlayers = append(leaderPlayers, player)
 			} else {
 				nonLeaderPlayers = append(nonLeaderPlayers, player)
+			}
+		}
+
+		waitingFor := []string{}
+		for _, player := range leaderPlayers {
+			waitingFor = append(waitingFor, player.Name)
+			Models.PendingHostages[roomCode][player.Room] = Models.PendingHostageExchange{
+				Submitted: false,
 			}
 		}
 
@@ -285,7 +296,7 @@ func endCurrentRound(gameStateId string, roomCode string) {
 				Type: Models.WebsocketMessage_WaitingOnOthers,
 				Data: Models.WaitingOnOthers{
 					Message:    "Waiting for the following Room Leaders to submit hostages:",
-					WaitingFor: leaderPlayerNames,
+					WaitingFor: waitingFor,
 				},
 			})
 		}
@@ -849,7 +860,9 @@ func submitHostages(roomCode string, submittingPlayerId string, hostageIds []str
 	Models.PendingHostagesMutex.Lock()
 	defer Models.PendingHostagesMutex.Unlock()
 
-	if pendingExchange, exists := Models.PendingHostages[roomCode][leader.GetOtherRoom()]; exists {
+	log.Printf("%s Checking if other room has submitted their hostage list...", funcLogPrefix)
+	if pendingExchange, exists := Models.PendingHostages[roomCode][leader.GetOtherRoom()]; exists && pendingExchange.Submitted {
+		log.Printf("%s Detected submitted hostage list for other room. Processing hostages...", funcLogPrefix)
 		hostagesToSendToThisRoom := pendingExchange.HostageIds
 		hostagesToSendToOtherRoom := finalHostageList
 
@@ -865,6 +878,7 @@ func submitHostages(roomCode string, submittingPlayerId string, hostageIds []str
 			gameState.Players[hostageIndex].Room = leader.Room
 			sentToThisRoom = append(sentToThisRoom, gameState.Players[hostageIndex].Name)
 		}
+		log.Printf("%s the following players will be sent to room %d: %s", funcLogPrefix, leader.Room, sentToThisRoom)
 
 		for _, id := range hostagesToSendToOtherRoom {
 			hostageIndex, _ := gameState.GetPlayerById(id)
@@ -876,6 +890,7 @@ func submitHostages(roomCode string, submittingPlayerId string, hostageIds []str
 			gameState.Players[hostageIndex].Room = pendingExchange.Room
 			sentToOtherRoom = append(sentToOtherRoom, gameState.Players[hostageIndex].Name)
 		}
+		log.Printf("%s the following players will be sent to room %d: %s", funcLogPrefix, leader.GetOtherRoom(), sentToOtherRoom)
 
 		delete(Models.PendingHostages, roomCode)
 
@@ -902,26 +917,29 @@ func submitHostages(roomCode string, submittingPlayerId string, hostageIds []str
 			HostageIds: finalHostageList,
 			Submitted:  true,
 		}
+	}
 
-		waitingOnLeaders := []string{}
-		for _, player := range gameState.Players {
-			if player.IsRoomLeader {
-				if pendingExchange, exists := Models.PendingHostages[roomCode][player.Room]; exists && !pendingExchange.Submitted {
-					waitingOnLeaders = append(waitingOnLeaders, player.Name)
-				}
+	log.Printf("%s checking for unsubmitted exchanges...", funcLogPrefix)
+	waitingOnLeaders := []string{}
+	for _, player := range gameState.Players {
+		if player.IsRoomLeader {
+			if pendingExchange, exists := Models.PendingHostages[roomCode][player.Room]; exists && !pendingExchange.Submitted {
+				waitingOnLeaders = append(waitingOnLeaders, player.Name)
 			}
 		}
+	}
 
-		for _, player := range gameState.Players {
-			if !slices.Contains(waitingOnLeaders, player.Name) {
-				gamesClients[roomCode][player.Id].WriteJSON(Models.WebsocketMessage{
-					Type: Models.WebsocketMessage_WaitingOnOthers,
-					Data: Models.WaitingOnOthers{
-						Message:    "Waiting for the following Room Leaders to submit hostages:",
-						WaitingFor: waitingOnLeaders,
-					},
-				})
-			}
+	log.Printf("%s the following players still need to submit their hostages: %s", funcLogPrefix, waitingOnLeaders)
+
+	for _, player := range gameState.Players {
+		if !slices.Contains(waitingOnLeaders, player.Name) {
+			gamesClients[roomCode][player.Id].WriteJSON(Models.WebsocketMessage{
+				Type: Models.WebsocketMessage_WaitingOnOthers,
+				Data: Models.WaitingOnOthers{
+					Message:    "Waiting for the following Room Leaders to submit hostages:",
+					WaitingFor: waitingOnLeaders,
+				},
+			})
 		}
 	}
 

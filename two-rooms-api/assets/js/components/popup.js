@@ -38,15 +38,14 @@ const css = /*css*/`
 
 #popup-container {
     box-sizing: border-box;
-    /* max-width: 90vw; */
     max-height: 90vh;
 }
 
 @media(max-width: 1000px){
     #popup-container {
         box-sizing: border-box;
-        width: 90vw;        /* was max-width */
-        max-height: 90vh;   /* drop min-height */
+        width: 90vw;
+        max-height: 90vh;
     }
 
     #popup-close{
@@ -58,7 +57,8 @@ const css = /*css*/`
 import { ComponentBase } from "./component-base.js";
 import { borderCSS, buttonCSS } from "./css-snippets.js";
 export class Popup extends ComponentBase {
-    static observedAttributes = ['header', 'show', 'allow-close']
+    static observedAttributes = ['header', 'show', 'allow-close'];
+    allowClosing = true;
 
     constructor(){
         super(html, css);
@@ -83,13 +83,14 @@ export class Popup extends ComponentBase {
                 this.shadowRoot.getElementById('popup-backdrop').style.visibility = newVal == true.toString() ? 'visible' : 'hidden'
                 break;
             case 'allow-close':
-                this.shadowRoot.getElementById('popup-close').style.visibility = newVal == true.toString() ? 'visible' : 'hidden'
+                this.shadowRoot.getElementById('popup-close').style.visibility = newVal == true.toString() ? 'inherit' : 'hidden'
+                this.allowClosing = newVal == true.toString();
                 break;
         }
     }
 
     handleCloseClicked = (event) => {
-        if(['popup-close', 'popup-backdrop'].includes(event.target.id)){
+        if(this.allowClosing && ['popup-close', 'popup-backdrop'].includes(event.target.id)){
             this.setAttribute('show', false);
         }
     }

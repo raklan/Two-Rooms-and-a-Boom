@@ -34,10 +34,17 @@ const html = /*html*/`
             <a href="/" style="color: var(--color-gold)">Next</a>
         </div>
     </div>
-    <card-view id="card-view" team="blue" role="player" show="false" header="Your Role"></card-view>
-    <card-view id="shared-card" show="false"></card-view>
+    <pop-up id="card-view-popup" show="false" header="Your Role">
+        <card-view slot="popup-content" id="card-view" team="blue" role="player"></card-view>
+    </pop-up>
+    <pop-up id="shared-card-popup" show="false">
+        <card-view slot="popup-content" id="shared-card"></card-view>
+    </pop-up>
     <option-selector id="option-selector" show="false"></option-selector>
     <vote-picker id="vote-picker" show="false"></vote-picker>
+    <pop-up id="waiting-message" show="false" allow-close="false">
+        <div id="waiting-content" slot="popup-content"></div>
+    </pop-up>
 </div>
 `;
 
@@ -83,6 +90,7 @@ import "./card-view.js";
 import "./timer-box.js";
 import './option-selector.js';
 import "./vote-picker.js";
+import "./popup.js";
 import { ChoiceSelectedEvent, VoteSubmittedEvent } from "./events.js";
 import { buttonCSS, borderCSS } from './css-snippets.js'
 export class GameplayView extends ComponentBase{
@@ -121,7 +129,8 @@ export class GameplayView extends ComponentBase{
             cardView: this.shadowRoot.getElementById('card-view'),
             sharedCard: this.shadowRoot.getElementById('shared-card'),
             optionSelector: this.shadowRoot.getElementById('option-selector'),
-            votePicker: this.shadowRoot.getElementById('vote-picker')
+            votePicker: this.shadowRoot.getElementById('vote-picker'),
+            waitingMessage: this.shadowRoot.getElementById('waiting-message')
         }
     }
 
@@ -173,6 +182,9 @@ export class GameplayView extends ComponentBase{
             case 'HostageExchangeComplete':
                 this.handleHostageExchangeComplete(message.data);
                 break;
+            case 'WaitingOnOthers':
+                this.handleWaitingOnOthers(message.data);
+                break;
             case 'GameOver':
                 this.handleGameOver(message.data);
                 break;
@@ -202,6 +214,7 @@ export class GameplayView extends ComponentBase{
 
         this.childComponents.cardView.setAttribute('team', this.player.team);
         this.childComponents.cardView.setAttribute('role', this.player.role);
+        this.childComponents.timerBox.resetTimer();
 
         this.shadowRoot.getElementById('room-number').innerText = `Room ${this.player.room}`;
 
@@ -214,7 +227,6 @@ export class GameplayView extends ComponentBase{
 
     handleRoundStart(roundData){
         console.log('round starting', roundData);
-        this.childComponents.timerBox.resetTimer();
         
         this.player.room = roundData.room;
         this.roomPlayers = roundData.roomOccupants.filter(el => el.id !== this.player.id);
@@ -278,8 +290,8 @@ export class GameplayView extends ComponentBase{
     handleCardShareAccepted(cardShareInfo){
         this.childComponents.sharedCard.setAttribute('team', cardShareInfo.team);
         this.childComponents.sharedCard.setAttribute('role', cardShareInfo.role);
-        this.childComponents.sharedCard.setAttribute('header', `Showing Role of Player '${cardShareInfo.fromPlayer}'`);
-        this.childComponents.sharedCard.setAttribute('show', true);
+        this.childComponents.sharedCard.parentElement.setAttribute('header', `Showing Role of Player '${cardShareInfo.fromPlayer}'`);
+        this.childComponents.sharedCard.parentElement.setAttribute('show', true);
         showNotification(`Your Card Share request was accepted! Player '${cardShareInfo.fromPlayer}' is a ${cardShareInfo.team} ${cardShareInfo.role}.`, 'Card Share Accepted')
     }
 
@@ -315,6 +327,28 @@ export class GameplayView extends ComponentBase{
 
         this.shadowRoot.getElementById('room-leader').innerText = 'No Room Leader';
         this.shadowRoot.getElementById('room-number').innerText = `Room ${this.player.room}`;
+        this.childComponents.timerBox.resetTimer();
+    }
+
+    handleWaitingOnOthers(waitingData){
+        const waitingContent = this.shadowRoot.getElementById('waiting-content');
+        this.childComponents.waitingMessage.setAttribute('header', 'Waiting for others...');
+
+        const waitingText = document.createElement('p');
+        waitingText.innerText = waitingData.message;
+        
+        const waitingList = document.createElement('ul');
+        for(let entity of waitingData.waitingFor){
+            let entry = document.createElement('li');
+            entry.id = `waiting-for-${entity}`;
+            entry.innerText = entity;
+
+            waitingList.appendChild(entry);
+        }
+
+        waitingContent.replaceChildren(waitingText, waitingList);
+        
+        this.childComponents.waitingMessage.setAttribute('show', waitingData.waitingFor.length > 0);
     }
 
     handleGameOver(gameOverData){
@@ -331,7 +365,7 @@ export class GameplayView extends ComponentBase{
     }
 
     showCard = () => {
-        this.childComponents.cardView.setAttribute("show", true);
+        this.childComponents.cardView.parentElement.setAttribute("show", true);
     }
     
     openCardShare = () => {
