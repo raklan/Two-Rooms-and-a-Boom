@@ -1,54 +1,22 @@
 const html = /*html*/`
-<div id="select-backdrop">
-    <div id="select-container" class="panel frame">
-      <h3 id="select-title"></h3>
-      <button id="close-icon" class="button">&#x2715;</button>
-      <form id="vote-form">
-          <fieldset id="vote-container" class="radio-group">
-            <input id="vote-yes" class="radio-input" type="radio" name="vote" value="1" />
-            <label class="radio-label" for="vote-yes">
-              <span class="radio-inner-circle"></span>
-              <span>Yes</span>
-            </label>
-            <input id="vote-no" class="radio-input" type="radio" name="vote" value="0" />
-            <label class="radio-label" for="vote-no">
-              <span class="radio-inner-circle"></span>
-              <span>No</span>
-            </label>
-            <button class="button">Submit</button>
-          </fieldset>
-      </form>
-    </div>
-</div>
+<form id="vote-form">
+    <fieldset id="vote-container" class="radio-group">
+      <input id="vote-yes" class="radio-input" type="radio" name="vote" value="1" />
+      <label class="radio-label" for="vote-yes">
+        <span class="radio-inner-circle"></span>
+        <span>Yes</span>
+      </label>
+      <input id="vote-no" class="radio-input" type="radio" name="vote" value="0" />
+      <label class="radio-label" for="vote-no">
+        <span class="radio-inner-circle"></span>
+        <span>No</span>
+      </label>
+      <button class="button">Submit</button>
+    </fieldset>
+</form>
 `
 
 const css = /*css*/`
-#select-backdrop{
-    position: fixed;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    z-index: 1000;
-    background: rgba(0, 0, 0, 0.75);
-}
-
-#select-title {
-  font-family: var(--font-body);
-}
-
-#close-icon{
-  position: absolute;
-  top: 5px; 
-  right: 8px;
-  font-size: 21px;
-  cursor: pointer;
-
-  width: unset;
-  margin-top: unset;
-  padding: 0.3rem 0.5rem;
-  letter-spacing: unset;
-}
-
 fieldset{
   border: unset;
 }
@@ -119,46 +87,24 @@ fieldset{
 
 import { ComponentBase } from "./component-base.js";
 import { VoteSubmittedEvent } from "./events.js";
-import { buttonCSS, borderCSS } from "./css-snippets.js";
+import { buttonCSS } from "./css-snippets.js";
 export class VotePicker extends ComponentBase{
-    static observedAttributes = ['header', 'show'];
-    show = false;
-
     form = null;
 
     constructor(){
-        super(html, css);
+        super(html, css);    
 
-        this.shadowRoot.adoptedStyleSheets.push(buttonCSS(), borderCSS())
+        this.shadowRoot.adoptedStyleSheets.push(buttonCSS());
     }
 
     connectedCallback(){
         this.shadowRoot.getElementById('vote-form').addEventListener('submit', this.handleVoteFormSubmit);
-        this.shadowRoot.getElementById('close-icon').addEventListener('click', this.handleCloseClicked);
 
         this.form = this.shadowRoot.getElementById('vote-form');
     }
 
     disconnectedCallback(){
-    }
-
-    attributeChangedCallback(name, oldVal, newVal){        
-        let title = this.getAttribute('header');
-        this.show = this.getAttribute('show') === true.toString();
-
-        this.shadowRoot.getElementById('select-title').innerText = title;
-
-        if(this.show){
-            this.shadowRoot.getElementById("select-backdrop").style.visibility = 'visible';
-        }else{
-            this.shadowRoot.getElementById("select-backdrop").style.visibility = 'hidden';
-            if(this.form && this.form.vote.length > 0){
-              for(const el of this.form.vote.values()){
-                el.checked = false;
-              }
-            }
-        }
-
+        this.shadowRoot.getElementById('vote-form').removeEventListener('submit', this.handleVoteFormSubmit);
     }
 
     handleVoteFormSubmit = (event) => {
@@ -166,15 +112,9 @@ export class VotePicker extends ComponentBase{
 
         let votedYes = this.form['vote'].value == 1;
 
-        this.parentElement.dispatchEvent(new VoteSubmittedEvent(votedYes));
+        this.dispatchEvent(new VoteSubmittedEvent(votedYes));
 
-        this.setAttribute('show', false);        
-    }
-
-    handleCloseClicked = (event) => {
-      event.preventDefault();
-
-      this.setAttribute('show', false);
+        this.parentElement.setAttribute('show', false);        
     }
 }
 

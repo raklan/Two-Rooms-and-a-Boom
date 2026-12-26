@@ -259,68 +259,57 @@ func endCurrentRound(gameStateId string, roomCode string) {
 		return
 	}
 
+	//Fallback to random leaders if none selected
+	room1Players := gameState.GetPlayersInRoom(1)
+	room2Players := gameState.GetPlayersInRoom(2)
+	if !slices.ContainsFunc(room1Players, func(p Models.Player) bool { return p.IsRoomLeader }) {
+		log.Printf("%s no Room Leader was selected for Room 1, so a random player has been selected", funcLogPrefix)
+		nominateLeader(roomCode, room1Players[rand.Intn(len(room1Players))].Id)
+	}
+	if !slices.ContainsFunc(room2Players, func(p Models.Player) bool { return p.IsRoomLeader }) {
+		log.Printf("%s no Room Leader was selected for Room 2, so a random player has been selected", funcLogPrefix)
+		nominateLeader(roomCode, room2Players[rand.Intn(len(room2Players))].Id)
+	}
+
 	gameState.CurrentRound++
 	gamesClientsMutex.Lock()
 	defer gamesClientsMutex.Unlock()
-	if gameState.CurrentRound <= gameState.GameConfig.NumRounds {
-		log.Printf("%s Current round is now %d/%d\n", funcLogPrefix, gameState.CurrentRound, gameState.GameConfig.NumRounds)
-		sendMessageToAllPlayersInLobby(gamesClients[roomCode], Models.WebsocketMessage{
-			Type: Models.WebsocketMessage_RoundEnd,
-			Data: Models.RoundEnd{},
+	log.Printf("%s Current round is now %d/%d\n", funcLogPrefix, gameState.CurrentRound, gameState.GameConfig.NumRounds)
+	sendMessageToAllPlayersInLobby(gamesClients[roomCode], Models.WebsocketMessage{
+		Type: Models.WebsocketMessage_RoundEnd,
+		Data: Models.RoundEnd{},
+	})
+
+	Models.PendingHostagesMutex.Lock()
+	defer Models.PendingHostagesMutex.Unlock()
+
+	Models.PendingHostages[roomCode] = make(map[int]Models.PendingHostageExchange)
+	leaderPlayers := []Models.Player{}
+	nonLeaderPlayers := []Models.Player{}
+	for _, player := range gameState.Players {
+		if player.IsRoomLeader {
+			leaderPlayers = append(leaderPlayers, player)
+		} else {
+			nonLeaderPlayers = append(nonLeaderPlayers, player)
+		}
+	}
+
+	waitingFor := []string{}
+	for _, player := range leaderPlayers {
+		waitingFor = append(waitingFor, player.Name)
+		Models.PendingHostages[roomCode][player.Room] = Models.PendingHostageExchange{
+			Submitted: false,
+		}
+	}
+
+	for _, player := range nonLeaderPlayers {
+		gamesClients[roomCode][player.Id].WriteJSON(Models.WebsocketMessage{
+			Type: Models.WebsocketMessage_WaitingOnOthers,
+			Data: Models.WaitingOnOthers{
+				Message:    "Waiting for the following Room Leaders to submit hostages:",
+				WaitingFor: waitingFor,
+			},
 		})
-
-		Models.PendingHostagesMutex.Lock()
-		defer Models.PendingHostagesMutex.Unlock()
-
-		Models.PendingHostages[roomCode] = make(map[int]Models.PendingHostageExchange)
-		leaderPlayers := []Models.Player{}
-		nonLeaderPlayers := []Models.Player{}
-		for _, player := range gameState.Players {
-			if player.IsRoomLeader {
-				leaderPlayers = append(leaderPlayers, player)
-			} else {
-				nonLeaderPlayers = append(nonLeaderPlayers, player)
-			}
-		}
-
-		waitingFor := []string{}
-		for _, player := range leaderPlayers {
-			waitingFor = append(waitingFor, player.Name)
-			Models.PendingHostages[roomCode][player.Room] = Models.PendingHostageExchange{
-				Submitted: false,
-			}
-		}
-
-		for _, player := range nonLeaderPlayers {
-			gamesClients[roomCode][player.Id].WriteJSON(Models.WebsocketMessage{
-				Type: Models.WebsocketMessage_WaitingOnOthers,
-				Data: Models.WaitingOnOthers{
-					Message:    "Waiting for the following Room Leaders to submit hostages:",
-					WaitingFor: waitingFor,
-				},
-			})
-		}
-	} else {
-		log.Printf("%s round (%d) has surpassed max rounds (%d)\n", funcLogPrefix, gameState.CurrentRound, gameState.GameConfig.NumRounds)
-
-		for _, player := range gameState.Players {
-			playerWon, err := HasWon(player, gameState)
-			if err != nil {
-				LogError(funcLogPrefix, err)
-				continue
-			}
-
-			gamesClients[roomCode][player.Id].WriteJSON(Models.WebsocketMessage{
-				Type: Models.WebsocketMessage_GameOver,
-				Data: Models.GameOver{
-					Victory: playerWon == GameResult_Win,
-				},
-			})
-		}
-		// sendMessageToAllPlayersInLobby(gamesClients[roomCode], Models.WebsocketMessage{
-		// 	Type: Models.WebsocketMessage_GameOver,
-		// 	Data: Models.GameOver{},
-		// })
 	}
 
 	_, err = SaveGameStateToFs(gameState)
@@ -938,6 +927,26 @@ func submitHostages(roomCode string, submittingPlayerId string, hostageIds []str
 				Data: Models.WaitingOnOthers{
 					Message:    "Waiting for the following Room Leaders to submit hostages:",
 					WaitingFor: waitingOnLeaders,
+				},
+			})
+		}
+	}
+
+	//Check for end of game after final hostage exchange
+	if gameState.CurrentRound >= gameState.GameConfig.NumRounds {
+		log.Printf("%s round (%d) has surpassed max rounds (%d)\n", funcLogPrefix, gameState.CurrentRound, gameState.GameConfig.NumRounds)
+
+		for _, player := range gameState.Players {
+			playerWon, err := HasWon(player, gameState)
+			if err != nil {
+				LogError(funcLogPrefix, err)
+				continue
+			}
+
+			gamesClients[roomCode][player.Id].WriteJSON(Models.WebsocketMessage{
+				Type: Models.WebsocketMessage_GameOver,
+				Data: Models.GameOver{
+					Victory: playerWon == GameResult_Win,
 				},
 			})
 		}

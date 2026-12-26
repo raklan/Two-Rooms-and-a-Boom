@@ -40,8 +40,12 @@ const html = /*html*/`
     <pop-up id="shared-card-popup" show="false">
         <card-view slot="popup-content" id="shared-card"></card-view>
     </pop-up>
-    <option-selector id="option-selector" show="false"></option-selector>
-    <vote-picker id="vote-picker" show="false"></vote-picker>
+    <pop-up id="option-selector-popup" show="false">
+        <option-selector slot="popup-content" id="option-selector"></option-selector>
+    </pop-up>
+    <pop-up id="vote-picker-popup" show="false">
+        <vote-picker slot="popup-content" id="vote-picker"></vote-picker>
+    </pop-up>
     <pop-up id="waiting-message" show="false" allow-close="false">
         <div id="waiting-content" slot="popup-content"></div>
     </pop-up>
@@ -251,7 +255,10 @@ export class GameplayView extends ComponentBase{
         this.shadowRoot.getElementById('room-leader').innerText = `Current Room Leader: ${this.roomLeader}`;
         showNotification(`Player '${this.roomLeader}' is now the Leader of your Room!`, "New Leader");
 
+        this.shadowRoot.getElementById('abdicate-leadership').style.display = 'none';
+        this.shadowRoot.getElementById('usurp-leadership').style.display = 'none';
         this.shadowRoot.getElementById("nominate-leader").style.display = 'none';
+
         if(this.roomLeader === this.player.name){
             this.player.isRoomLeader = true;
             this.shadowRoot.getElementById('abdicate-leadership').style.display = '';
@@ -262,8 +269,8 @@ export class GameplayView extends ComponentBase{
     }
 
     handlePendingAbdication(pendingAbdication){
-        this.childComponents.votePicker.setAttribute('header', `Player '${pendingAbdication.from}' would like to abdicate Room Leadership to you. Accept?`);
-        this.childComponents.votePicker.setAttribute('show', true);
+        this.childComponents.votePicker.parentElement.setAttribute('header', `Player '${pendingAbdication.from}' would like to abdicate Room Leadership to you. Accept?`);
+        this.childComponents.votePicker.parentElement.setAttribute('show', true);
         this.votePickerHandler = this.submitAbdicationResponse;
     }
 
@@ -272,8 +279,8 @@ export class GameplayView extends ComponentBase{
     }
 
     handlePendingUsurption(pendingUsurption){
-        this.childComponents.votePicker.setAttribute('header', `Player '${pendingUsurption.usurperName}' is attempting to usurp the current Room Leader ('${this.roomLeader}') and suggests player '${pendingUsurption.newLeaderName}' instead. Vote Yes or No.`);
-        this.childComponents.votePicker.setAttribute('show', true);
+        this.childComponents.votePicker.parentElement.setAttribute('header', `Player '${pendingUsurption.usurperName}' is attempting to usurp the current Room Leader ('${this.roomLeader}') and suggests player '${pendingUsurption.newLeaderName}' instead. Vote Yes or No.`);
+        this.childComponents.votePicker.parentElement.setAttribute('show', true);
         this.votePickerHandler = this.submitUsurptionVote;
     }
 
@@ -282,8 +289,8 @@ export class GameplayView extends ComponentBase{
     }
 
     handlePendingCardShare(pendingShare){
-        this.childComponents.votePicker.setAttribute('header', `Player '${pendingShare.fromName}' has requested to exchange ${pendingShare.fullShare ? 'full Card information (both Team and Role)' : 'team information'} with you. Accept?`);
-        this.childComponents.votePicker.setAttribute('show', true);
+        this.childComponents.votePicker.parentElement.setAttribute('header', `Player '${pendingShare.fromName}' has requested to exchange ${pendingShare.fullShare ? 'full Card information (both Team and Role)' : 'team information'} with you. Accept?`);
+        this.childComponents.votePicker.parentElement.setAttribute('show', true);
         this.votePickerHandler = this.submitCardShareResponse;
     }
 
@@ -389,8 +396,8 @@ export class GameplayView extends ComponentBase{
     }
 
     openHostageExchange = () => {
-        this.childComponents.optionSelector.setAttribute('header', "Select player to send to the other room");
-        this.childComponents.optionSelector.setAttribute('show', true);
+        this.childComponents.optionSelector.parentElement.setAttribute('header', "Select player to send to the other room");
+        this.childComponents.optionSelector.parentElement.setAttribute('show', true);
         this.childComponents.optionSelector.setAttribute('mode', 'single'); //TODO: set this based on number of players in lobby
 
         this.childComponents.optionSelector.optionsList = [...this.roomPlayers];
@@ -462,7 +469,7 @@ export class GameplayView extends ComponentBase{
     //#endregion
     //#region VotePicker Handlers
     votePickerDefault = (event) => {
-        console.warn('A VoteSubbmited event was fired, but no handler was registered. Ignoring...', event)
+        console.warn('A VoteSubmitted event was fired, but no handler was registered. Ignoring...', event)
     }
 
     submitCardShareResponse = (event) => {
@@ -495,8 +502,8 @@ export class GameplayView extends ComponentBase{
     //#endregion
     //#region Helpers
     openOptionSelector(message, callback, mode = 'single'){
-        this.childComponents.optionSelector.setAttribute('header', message);
-        this.childComponents.optionSelector.setAttribute('show', true);
+        this.childComponents.optionSelector.parentElement.setAttribute('header', message);
+        this.childComponents.optionSelector.parentElement.setAttribute('show', true);
         this.childComponents.optionSelector.setAttribute('mode', mode);
     
         this.childComponents.optionSelector.optionsList = [...this.roomPlayers];

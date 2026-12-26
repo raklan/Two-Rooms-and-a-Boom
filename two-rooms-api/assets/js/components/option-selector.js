@@ -1,42 +1,10 @@
 const html = /*html*/`
-<div id="select-backdrop">
-    <div id="select-container" class="panel frame">
-      <h3 id="select-title"></h3>
-      <button id="close-icon" class="button">&#x2715;</button>
-      <form id="option-select-form">
-          <fieldset id="option-select-container" class="radio-group"></fieldset>
-      </form>
-    </div>
-</div>
+<form id="option-select-form">
+    <fieldset id="option-select-container" class="radio-group"></fieldset>
+</form>
 `
 
 const css = /*css*/`
-#select-backdrop{
-    position: fixed;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    z-index: 1000;
-    background: rgba(0, 0, 0, 0.75);
-}
-
-#select-title {
-  font-family: var(--font-body);
-}
-
-#close-icon{
-  position: absolute;
-  top: 5px; 
-  right: 8px;
-  font-size: 21px;
-  cursor: pointer;
-
-  width: unset;
-  margin-top: unset;
-  padding: 0.3rem 0.5rem;
-  letter-spacing: unset;
-}
-
 fieldset{
   border: unset;
 }
@@ -107,10 +75,9 @@ fieldset{
 
 import { ComponentBase } from "./component-base.js";
 import { ChoiceSelectedEvent, ChoiceListSelectedEvent } from "./events.js";
-import { buttonCSS, borderCSS } from "./css-snippets.js";
+import { buttonCSS } from "./css-snippets.js";
 export class OptionSelector extends ComponentBase{
-    static observedAttributes = ['header', 'show', 'mode'];
-    show = false;
+    static observedAttributes = ['mode'];
     mode = 'single';
 
     #form = null;
@@ -124,17 +91,17 @@ export class OptionSelector extends ComponentBase{
     constructor(){
         super(html, css);
 
-        this.shadowRoot.adoptedStyleSheets.push(buttonCSS(), borderCSS())
+        this.shadowRoot.adoptedStyleSheets.push(buttonCSS());
     }
 
     connectedCallback(){
         this.shadowRoot.getElementById('option-select-form').addEventListener('submit', this.handleOptionSelectFormSubmit);
-        this.shadowRoot.getElementById('close-icon').addEventListener('click', this.handleCloseClicked);
 
         this.#form = this.shadowRoot.getElementById('option-select-form');
     }
 
     disconnectedCallback(){
+        this.shadowRoot.getElementById('option-select-form').removeEventListener('submit', this.handleOptionSelectFormSubmit);
     }
 
     get optionsList(){
@@ -148,17 +115,7 @@ export class OptionSelector extends ComponentBase{
     }
 
     attributeChangedCallback(name, oldVal, newVal){        
-        let title = this.getAttribute('header');
-        this.show = this.getAttribute('show') === true.toString();
         let mode = this.getAttribute('mode');
-
-        this.shadowRoot.getElementById('select-title').innerText = title;
-
-        if(this.show){
-            this.shadowRoot.getElementById("select-backdrop").style.visibility = 'visible';
-        }else{
-            this.shadowRoot.getElementById("select-backdrop").style.visibility = 'hidden';
-        }
 
         if(mode === this.MODES.MULTI){
           this.mode = this.MODES.MULTI;                            
@@ -221,13 +178,7 @@ export class OptionSelector extends ComponentBase{
           this.dispatchEvent(new ChoiceSelectedEvent(selected));
         }
 
-        this.setAttribute('show', false);        
-    }
-
-    handleCloseClicked = (event) => {
-      event.preventDefault();
-
-      this.setAttribute('show', false);
+        this.parentElement.setAttribute('show', false);        
     }
 }
 
