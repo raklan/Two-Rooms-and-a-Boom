@@ -12,6 +12,7 @@ const (
 	WebsocketMessage_ClientHostageExchange   = "HostageExchange"
 	WebsocketMessage_ClientCardShare         = "CardShare"
 	WebsocketMessage_ClientRespondCardShare  = "RespondCardShare"
+	WebsocketMessage_ClientEndGameChoice     = "EndGameChoice"
 
 	WebsocketMessage_Close                   = "Close"
 	WebsocketMessage_Error                   = "Error"
@@ -30,6 +31,7 @@ const (
 	WebsocketMessage_CardShare               = "SharedCard"
 	WebsocketMessage_HostageExchangeComplete = "HostageExchangeComplete"
 	WebsocketMessage_WaitingOnOthers         = "WaitingOnOthers"
+	WebsocketMessage_EndGameChoiceRequired   = "EndGameChoiceRequired"
 )
 
 // A message sent from the server to a client. The frontend can check [Type] to determine how to parse the object in [Data]
@@ -67,6 +69,10 @@ type CardShareRequest struct {
 	ShareWith string `json:"shareWith"`
 	//A boolean indicating whether both team and role should be shared (instead of just team)
 	ShareFullCard bool `json:"shareFullCard"`
+}
+
+type EndGameChoice struct {
+	Choice string `json:"choice"`
 }
 
 // #endregion
@@ -135,6 +141,13 @@ type WaitingOnOthers struct {
 	Message string `json:"message"`
 	//A list of entities recipients are currently waiting on
 	WaitingFor []string `json:"waitingFor"`
+}
+
+type EndGameChoiceRequired struct {
+	//The message to display to players making this choice
+	Message string `json:"message"`
+	//The choice available to the player making this choice
+	Choices []string `json:"choices"`
 }
 
 // If some message from a client causes any error, one of these is sent back to the client

@@ -14,6 +14,11 @@ const (
 	GameResult_Pending = 0
 )
 
+type PendingVictoryChoice struct {
+	Message string   `json:"message"`
+	Choices []string `json:"choices"`
+}
+
 func HasWon(player Models.Player, gameState Models.GameState) (int, error) {
 	vm, roleInstance, hasWonJavascript, err := getFunction(player, "hasWon")
 	if err != nil {
@@ -26,6 +31,19 @@ func HasWon(player Models.Player, gameState Models.GameState) (int, error) {
 	}
 
 	return int(result.ToInteger()), nil
+}
+
+func GetPendingChoices(player Models.Player, gameState Models.GameState) (string, []string, error) {
+	vm, roleInstance, pendingChoiceFunc, err := getFunction(player, "getPendingChoices")
+	if err != nil {
+		return "", []string{}, err
+	}
+
+	result, err := pendingChoiceFunc(roleInstance, vm.ToValue(player), vm.ToValue(gameState))
+
+	goResult := PendingVictoryChoice{}
+	vm.ExportTo(result, &goResult)
+	return goResult.Message, goResult.Choices, nil
 }
 
 func getFunction(player Models.Player, functionName string) (*goja.Runtime, *goja.Object, goja.Callable, error) {

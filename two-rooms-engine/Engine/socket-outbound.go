@@ -154,6 +154,41 @@ func EndGame(roomCode string, playerId string) error {
 	return err
 }
 
+func SubmitEndGameChoice(roomCode string, submittingPlayerId string, choice string) error {
+	funcLogPrefix := "==SubmitEndGameChoice=="
+	defer Logging.EnsureLogPrefixIsReset()
+	Logging.SetLogPrefix(ModuleLogPrefix, PackageLogPrefix)
+	log.Printf("%s submitting end game choice of [%s] for player Id %s", funcLogPrefix, choice, submittingPlayerId)
+
+	gameState, err := getGameStateFromRoomCode(roomCode)
+	if err != nil {
+		LogError(funcLogPrefix, err)
+		return err
+	}
+
+	playerIndex, player := gameState.GetPlayerById(submittingPlayerId)
+	if playerIndex == -1 {
+		err = fmt.Errorf("could not find player with Id == [%s]", submittingPlayerId)
+		LogError(funcLogPrefix, err)
+		return err
+	}
+
+	Models.PendingEndGameChoicesMutex.Lock()
+	defer Models.PendingEndGameChoicesMutex.Unlock()
+
+	pendingChoices := Models.PendingEndGameChoices[roomCode]
+
+	if !slices.Contains(pendingChoices, player.Id) {
+		err = fmt.Errorf("player [%s] does not have a PendingEndGameChoice", player.Name)
+		LogError(funcLogPrefix, err)
+		return err
+	}
+
+	//TODO: Continue here
+
+	return nil
+}
+
 func MarkLobbyAsEnded(roomCode string) error {
 	funcLogPrefix := "==MarkLobbyAsEnded=="
 	defer Logging.EnsureLogPrefixIsReset()
@@ -936,6 +971,10 @@ func submitHostages(roomCode string, submittingPlayerId string, hostageIds []str
 	if gameState.CurrentRound >= gameState.GameConfig.NumRounds {
 		log.Printf("%s round (%d) has surpassed max rounds (%d)\n", funcLogPrefix, gameState.CurrentRound, gameState.GameConfig.NumRounds)
 
+		//map[player id] -> result
+		playerResults := make(map[string]int)
+		pendingPlayers := []string{}
+
 		for _, player := range gameState.Players {
 			playerWon, err := HasWon(player, gameState)
 			if err != nil {
@@ -943,12 +982,50 @@ func submitHostages(roomCode string, submittingPlayerId string, hostageIds []str
 				continue
 			}
 
-			gamesClients[roomCode][player.Id].WriteJSON(Models.WebsocketMessage{
-				Type: Models.WebsocketMessage_GameOver,
-				Data: Models.GameOver{
-					Victory: playerWon == GameResult_Win,
-				},
-			})
+			playerResults[player.Id] = playerWon
+			if playerWon == GameResult_Pending {
+				pendingPlayers = append(pendingPlayers, player.Role)
+			}
+		}
+
+		if len(pendingPlayers) > 0 {
+			Models.PendingEndGameChoicesMutex.Lock()
+			defer Models.PendingEndGameChoicesMutex.Unlock()
+			Models.PendingEndGameChoices[roomCode] = []string{}
+			for _, player := range gameState.Players {
+				if playerResults[player.Id] == GameResult_Pending {
+					message, choices, err := GetPendingChoices(player, gameState)
+					if err != nil {
+						LogError(funcLogPrefix, err)
+						continue
+					}
+					Models.PendingEndGameChoices[roomCode] = append(Models.PendingEndGameChoices[roomCode], player.Id)
+					gamesClients[roomCode][player.Id].WriteJSON(Models.WebsocketMessage{
+						Type: Models.WebsocketMessage_EndGameChoiceRequired,
+						Data: Models.EndGameChoiceRequired{
+							Message: message,
+							Choices: choices,
+						},
+					})
+				} else {
+					gamesClients[roomCode][player.Id].WriteJSON(Models.WebsocketMessage{
+						Type: Models.WebsocketMessage_WaitingOnOthers,
+						Data: Models.WaitingOnOthers{
+							Message:    "Waiting on the following Roles to submit their final choices:",
+							WaitingFor: pendingPlayers,
+						},
+					})
+				}
+			}
+		} else {
+			for _, player := range gameState.Players {
+				gamesClients[roomCode][player.Id].WriteJSON(Models.WebsocketMessage{
+					Type: Models.WebsocketMessage_GameOver,
+					Data: Models.GameOver{
+						Victory: playerResults[player.Id] == GameResult_Win,
+					},
+				})
+			}
 		}
 	}
 
