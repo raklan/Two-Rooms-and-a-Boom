@@ -46,6 +46,20 @@ func GetPendingChoices(player Models.Player, gameState Models.GameState) (string
 	return goResult.Message, goResult.Choices, nil
 }
 
+func SubmitPlayerEndGameChoice(player Models.Player, gameState Models.GameState, choice string) (int, error) {
+	vm, roleInstance, submitChoiceFunc, err := getFunction(player, "submitEndGameChoice")
+	if err != nil {
+		return 0, err
+	}
+
+	result, err := submitChoiceFunc(roleInstance, vm.ToValue(player), vm.ToValue(gameState), vm.ToValue(choice))
+	if err != nil {
+		return 0, fmt.Errorf("An error occurred while running submitEndGameChoice() for Player '%s'", player.Name)
+	}
+
+	return int(result.ToInteger()), nil
+}
+
 func getFunction(player Models.Player, functionName string) (*goja.Runtime, *goja.Object, goja.Callable, error) {
 	var errorFunc = func(this goja.Value, args ...goja.Value) (goja.Value, error) { return goja.Undefined(), nil }
 

@@ -41,6 +41,12 @@ type PendingHostageExchange struct {
 var PendingHostages = make(map[string]map[int]PendingHostageExchange)
 var PendingHostagesMutex = sync.Mutex{}
 
+type PendingEndGameChoice struct {
+	PlayerId  string
+	Choice    string
+	Submitted bool
+}
+
 // map[roomCode] -> []player ids
-var PendingEndGameChoices = make(map[string][]string)
+var PendingEndGameChoices = make(map[string][]PendingEndGameChoice)
 var PendingEndGameChoicesMutex = sync.Mutex{}
