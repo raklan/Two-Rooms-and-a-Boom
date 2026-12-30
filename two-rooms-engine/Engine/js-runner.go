@@ -34,7 +34,7 @@ func HasWon(player Models.Player, gameState Models.GameState) (int, error) {
 }
 
 func GetPendingChoices(player Models.Player, gameState Models.GameState) (string, []string, error) {
-	vm, roleInstance, pendingChoiceFunc, err := getFunction(player, "getPendingChoices")
+	vm, roleInstance, pendingChoiceFunc, err := getFunction(player, "getEndGameChoices")
 	if err != nil {
 		return "", []string{}, err
 	}

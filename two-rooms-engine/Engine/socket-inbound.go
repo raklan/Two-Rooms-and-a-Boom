@@ -552,6 +552,19 @@ func processMessage(roomCode string, playerId string, message []byte) {
 			LogError(funcLogPrefix, err)
 			sendError(room[playerId], err)
 		}
+	case Models.WebsocketMessage_ClientEndGameChoice:
+		choice := Models.EndGameChoice{}
+		err := json.Unmarshal(msg.Data, &choice)
+		if err != nil {
+			LogError(funcLogPrefix, err)
+			sendError(room[playerId], err)
+		}
+
+		err = SubmitEndGameChoice(roomCode, playerId, choice.Choice)
+		if err != nil {
+			LogError(funcLogPrefix, err)
+			sendError(room[playerId], err)
+		}
 	default:
 		log.Printf("%s Unknown type sent, ignoring the following message: %s", funcLogPrefix, msg)
 	}

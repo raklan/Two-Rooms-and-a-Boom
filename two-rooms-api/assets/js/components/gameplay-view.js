@@ -189,6 +189,9 @@ export class GameplayView extends ComponentBase{
             case 'WaitingOnOthers':
                 this.handleWaitingOnOthers(message.data);
                 break;
+            case 'EndGameChoiceRequired':
+                this.handleEndGameChoiceRequired(message.data);
+                break;
             case 'GameOver':
                 this.handleGameOver(message.data);
                 break;
@@ -319,6 +322,10 @@ export class GameplayView extends ComponentBase{
         if(this.player.isRoomLeader){
             this.openHostageExchange();
         }
+
+        this.shadowRoot.getElementById("nominate-leader").style.display = '';
+        this.shadowRoot.getElementById('abdicate-leadership').style.display = 'none';
+        this.shadowRoot.getElementById('usurp-leadership').style.display = 'none';
     }
     
     handleHostageExchangeComplete(hostageData){
@@ -356,6 +363,24 @@ export class GameplayView extends ComponentBase{
         waitingContent.replaceChildren(waitingText, waitingList);
         
         this.childComponents.waitingMessage.setAttribute('show', waitingData.waitingFor.length > 0);
+    }
+
+    handleEndGameChoiceRequired(choiceData){
+        this.childComponents.optionSelector.parentElement.setAttribute('header', choiceData.message);
+        this.childComponents.optionSelector.parentElement.setAttribute('show', true);
+        this.childComponents.optionSelector.parentElement.setAttribute('allow-close', false);
+        this.childComponents.optionSelector.setAttribute('mode', 'single');
+
+        const choiceObjects = [];
+        for(var i = 0; i < choiceData.choices.length; i++){
+            choiceObjects.push({
+                id: i,
+                name: choiceData.choices[i]
+            })
+        }
+        this.childComponents.optionSelector.optionsList = choiceObjects;
+
+        this.optionSelectorHandler = this.sendEndGameChoice;
     }
 
     handleGameOver(gameOverData){
@@ -398,6 +423,7 @@ export class GameplayView extends ComponentBase{
     openHostageExchange = () => {
         this.childComponents.optionSelector.parentElement.setAttribute('header', "Select player to send to the other room");
         this.childComponents.optionSelector.parentElement.setAttribute('show', true);
+        this.childComponents.optionSelector.parentElement.setAttribute('allow-close', false);
         this.childComponents.optionSelector.setAttribute('mode', 'single'); //TODO: set this based on number of players in lobby
 
         this.childComponents.optionSelector.optionsList = [...this.roomPlayers];
@@ -463,7 +489,14 @@ export class GameplayView extends ComponentBase{
             players: [event.selectedChoice.id]
         })
 
-        this.optionSelectorHandler = this.optionSelectorDefault;
+        this.optionSelectorHandler = this.optionSelectorDefault;        
+    }
+
+    sendEndGameChoice = (event) => {
+        console.log('sending endgame choice');
+        sendWsMessage(ws, 'EndGameChoice', {
+            choice: event.selectedChoice.name
+        })
     }
 
     //#endregion
@@ -504,6 +537,7 @@ export class GameplayView extends ComponentBase{
     openOptionSelector(message, callback, mode = 'single'){
         this.childComponents.optionSelector.parentElement.setAttribute('header', message);
         this.childComponents.optionSelector.parentElement.setAttribute('show', true);
+        this.childComponents.optionSelector.parentElement.setAttribute('allow-close', true);
         this.childComponents.optionSelector.setAttribute('mode', mode);
     
         this.childComponents.optionSelector.optionsList = [...this.roomPlayers];

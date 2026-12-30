@@ -52,8 +52,8 @@ func startGame(roomCode string, gameConfig Models.GameConfig) error {
 
 	gameState.CurrentRound = 1
 	gameState.GameConfig.NumRounds = 3
-	gameState.GameConfig.NumBlueTeam = 3 //TODO: don't hardcode
-	gameState.GameConfig.NumRedTeam = 3
+	gameState.GameConfig.NumBlueTeam = 2 //TODO: don't hardcode
+	gameState.GameConfig.NumRedTeam = 2
 
 	assignTeams(&gameState)
 	assignRoles(&gameState)
@@ -234,7 +234,15 @@ func SubmitEndGameChoice(roomCode string, submittingPlayerId string, choice stri
 			})
 		}
 	} else {
+		sendMessageToAllPlayersInLobby(gamesClients[roomCode], Models.WebsocketMessage{
+			Type: Models.WebsocketMessage_WaitingOnOthers,
+			Data: Models.WaitingOnOthers{
+				Message:    "Waiting on the following Roles to submit their final choices:",
+				WaitingFor: []string{},
+			},
+		})
 
+		checkEndGameState(roomCode, gameState)
 	}
 
 	return nil
@@ -295,7 +303,7 @@ func startNextRound(roomCode string) error {
 	log.Printf("%s round length will be %d seconds\n", funcLogPrefix, roundDurationSeconds)
 
 	//DEBUG STATEMENT
-	if debugMode {
+	if debugMode || true {
 		log.Printf("%s debug -- overriding round length to 30 seconds\n", funcLogPrefix)
 		roundDurationSeconds = 30
 	}
@@ -351,10 +359,12 @@ func endCurrentRound(gameStateId string, roomCode string) {
 	if !slices.ContainsFunc(room1Players, func(p Models.Player) bool { return p.IsRoomLeader }) {
 		log.Printf("%s no Room Leader was selected for Room 1, so a random player has been selected", funcLogPrefix)
 		nominateLeader(roomCode, room1Players[rand.Intn(len(room1Players))].Id)
+		gameState, _ = GetGameStateFromFs(gameStateId)
 	}
 	if !slices.ContainsFunc(room2Players, func(p Models.Player) bool { return p.IsRoomLeader }) {
 		log.Printf("%s no Room Leader was selected for Room 2, so a random player has been selected", funcLogPrefix)
 		nominateLeader(roomCode, room2Players[rand.Intn(len(room2Players))].Id)
+		gameState, _ = GetGameStateFromFs(gameStateId)
 	}
 
 	gameState.CurrentRound++
@@ -1019,7 +1029,7 @@ func submitHostages(roomCode string, submittingPlayerId string, hostageIds []str
 	}
 
 	//Check for end of game after final hostage exchange
-	if gameState.CurrentRound >= gameState.GameConfig.NumRounds {
+	if gameState.CurrentRound > gameState.GameConfig.NumRounds && len(waitingOnLeaders) == 0 {
 		log.Printf("%s round (%d) has surpassed max rounds (%d)\n", funcLogPrefix, gameState.CurrentRound, gameState.GameConfig.NumRounds)
 
 		Models.PendingEndGameChoicesMutex.Lock()
@@ -1069,23 +1079,36 @@ func assignTeams(gameState *Models.GameState) {
 	log.Println("Assigning teams")
 	blueToAssign, redToAssign := gameState.GameConfig.NumBlueTeam, gameState.GameConfig.NumRedTeam
 	for index := range gameState.Players {
+		log.Printf("Blue left: %d, Red Left: %d", blueToAssign, redToAssign)
 		// if gameState.Players[index].Team == Models.PlayerTeam_Spectator {
 		// 	continue
 		// }
 		if blueToAssign == 0 && redToAssign != 0 { //No blue slots left, must be red
 			gameState.Players[index].Team = Models.PlayerTeam_Red
+			redToAssign = redToAssign - 1
+			log.Println("Forced to Assign Red")
+			continue
 		} else if redToAssign == 0 && blueToAssign != 0 { //No red slots left, must be blue
 			gameState.Players[index].Team = Models.PlayerTeam_Blue
+			blueToAssign = blueToAssign - 1
+			log.Println("Forced to Assign blue")
+			continue
 		} else {
 			if blueToAssign == 0 && redToAssign == 0 {
 				gameState.Players[index].Team = Models.PlayerTeam_Grey
+				log.Println("Assigned Grey")
+				continue
 			}
 			if rand.Intn(2) == 0 {
 				gameState.Players[index].Team = Models.PlayerTeam_Blue
 				blueToAssign = blueToAssign - 1
+				log.Println("Assigned Blue")
+				continue
 			} else {
 				gameState.Players[index].Team = Models.PlayerTeam_Red
 				redToAssign = redToAssign - 1
+				log.Println("Assigned Red")
+				continue
 			}
 		}
 	}
@@ -1129,6 +1152,9 @@ func assignRoles(gameState *Models.GameState) {
 			} else {
 				gameState.Players[i].Role = "Player"
 			}
+		}
+		if player.Team == Models.PlayerTeam_Grey {
+			gameState.Players[i].Role = "Gambler"
 		}
 	}
 }
