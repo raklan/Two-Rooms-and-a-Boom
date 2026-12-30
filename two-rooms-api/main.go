@@ -28,6 +28,9 @@ func startServer() {
 
 	http.HandleFunc("/", serveHtml)
 
+	http.HandleFunc("/api/role/save", Engine.SaveUserDefinedRole)
+	http.HandleFunc("/api/role/test", Engine.TestUserDefinedRole)
+
 	http.HandleFunc("/lobby/host", Engine.HostLobby)
 	http.HandleFunc("/lobby/join", Engine.HandleJoinLobby)
 	http.HandleFunc("/lobby/rejoin", Engine.HandleRejoinLobby)

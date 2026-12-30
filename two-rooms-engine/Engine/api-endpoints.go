@@ -1,7 +1,9 @@
 package Engine
 
 import (
+	"encoding/json"
 	"log"
+	"net/http"
 	"net/url"
 	"tworoomsapi/Logging"
 )
@@ -22,6 +24,49 @@ func GetApiData(path string, query url.Values) (any, error) {
 	// 	return recap, nil
 	// }
 	return nil, nil
+}
+
+func SaveUserDefinedRole(w http.ResponseWriter, r *http.Request) {
+	funcLogPrefix := "==SaveUserDefinedRole=="
+	log.Printf("%s received role to save", funcLogPrefix)
+
+	d := json.NewDecoder(r.Body)
+	req := UserDefinedRole{}
+
+	err := d.Decode(&req)
+	if err != nil {
+		LogError(funcLogPrefix, err)
+		http.Error(w, err.Error(), http.StatusBadRequest)
+	}
+
+	err = SaveRole(req)
+	if err != nil {
+		LogError(funcLogPrefix, err)
+		http.Error(w, err.Error(), http.StatusBadRequest)
+	}
+}
+
+func TestUserDefinedRole(w http.ResponseWriter, r *http.Request) {
+	funcLogPrefix := "==TestUserDefinedRole"
+	log.Printf("%s received role to test", funcLogPrefix)
+
+	d := json.NewDecoder(r.Body)
+	req := UserDefinedRole{}
+
+	err := d.Decode(&req)
+	if err != nil {
+		LogError(funcLogPrefix, err)
+		http.Error(w, err.Error(), http.StatusBadRequest)
+	}
+
+	results, err := TestRole(req)
+	if err != nil {
+		LogError(funcLogPrefix, err)
+		http.Error(w, err.Error(), http.StatusBadRequest)
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(results)
 }
 
 // func GetRecap(query url.Values) Recap.Recap {

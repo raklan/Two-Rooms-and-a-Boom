@@ -1,0 +1,144 @@
+{{ define "styling" }}
+<style>
+    .code-box{
+        font-family: monospace; 
+        tab-size: 4; 
+        background: #1e1e1e; 
+        color: #d4d4d4; 
+        padding: 10px; 
+        border-radius: 4px;
+    }
+
+    #role-form input{
+        text-transform: none;
+    }
+</style>
+{{ end }}
+
+{{ define "body" }}
+<form id="role-form">
+    <label>
+        Role Name
+        <input type="text" name="roleName" />
+    </label>
+    <div>
+        <pre>hasWon(player, gameState) {</pre>
+        <textarea 
+            id="has-won" 
+            name="hasWon" 
+            class="code-box"
+            rows="12" 
+            cols="60" 
+            spellcheck="false" 
+            autocapitalize="off" 
+            autocomplete="off" 
+            autocorrect="off"
+            placeholder="// Write your code here..."></textarea>
+        <pre>}</pre>
+    </div>
+    <div>
+        <pre>getEndGameChoices(player, gameState) {</pre>
+        <textarea 
+            id="get-end-game-choices" 
+            name="getEndGameChoices" 
+            class="code-box"
+            rows="12" 
+            cols="60" 
+            spellcheck="false" 
+            autocapitalize="off" 
+            autocomplete="off" 
+            autocorrect="off"
+            placeholder="// Write your code here..."></textarea>
+        <pre>}</pre>
+    </div>
+    <div>
+        <pre>submitEndGameChoice(player, gameState, choice) {</pre>
+        <textarea 
+            id="submit-end-game-choice" 
+            name="submitEndGameChoice" 
+            class="code-box"
+            rows="12" 
+            cols="60" 
+            spellcheck="false" 
+            autocapitalize="off" 
+            autocomplete="off" 
+            autocorrect="off"
+            placeholder="// Write your code here..."></textarea>
+        <pre>}</pre>
+    </div>
+    <button class="button" type="button" onclick="saveRole(event)">Save</button>
+    <button class="button" type="button" onclick="testRole(event)">Test</button>
+    <pop-up id="test-results-popup" show="false" header="Test Scenario Results">
+        <div id="test-results" slot="popup-content">
+            <h4>Won When Blue Team Won: <span id="win-with-blue"></span></h4>
+            <h4>Won When Red Team Won: <span id="win-with-red"></span></h4>
+            <h4>Errors</h4>
+            <ul id="error-list"></ul>
+        </div>
+    </pop-up>
+</form>
+{{ end }}
+
+{{ define "scripts" }}
+<script type="module" src="/assets/js/components/popup.js"></script>
+<script>
+    function buildRole(){
+        const form = document.getElementById("role-form");
+
+        return {
+            team: 'Shared',
+            name: form['roleName'].value,
+            hasWonFunctionText: form['hasWon'].value,
+            getEndGameChoicesFunctionText: form['getEndGameChoices'].value,
+            submitEndGameChoiceFunctionText: form['submitEndGameChoice'].value
+        }
+    }
+
+    async function saveRole(event){
+        event.preventDefault();
+
+        var toSave = buildRole();
+
+        await fetch('/api/role/save', {
+            method: 'POST',
+            body: JSON.stringify(toSave)
+        });
+    }
+
+    async function testRole(event){
+        event.preventDefault();
+
+        var toTest = buildRole();
+
+        await fetch('/api/role/test', {
+            method: 'POST',
+            body: JSON.stringify(toTest)
+        })
+        .then(resp => resp.json())
+        .then(apiObj => {
+            displayTestResults(apiObj);
+        });
+    }
+
+    async function displayTestResults(results){
+        document.getElementById("win-with-blue").innerText = results.winsWhenBlueTeamWins ? 'YES' : 'NO'
+        document.getElementById("win-with-red").innerText = results.winsWhenRedTeamWins ? 'YES' : 'NO'
+
+        const errorList = document.getElementById('error-list');
+        if(results.errorMessages?.length > 0){
+            errorList.replaceChildren();
+            for(var errorText of results.errorMessages){
+                var errorNode = document.createElement('li');
+                errorNode.innerText = errorText;
+                errorList.appendChild(errorNode);
+            }            
+        }else{
+            let noErrors = document.createElement('li');
+            noErrors.innerText = 'No Errors Reported';
+            errorList.replaceChildren(noErrors);
+        }
+
+        document.getElementById('test-results-popup').setAttribute('show', true);
+    }
+</script>
+{{ end }}
