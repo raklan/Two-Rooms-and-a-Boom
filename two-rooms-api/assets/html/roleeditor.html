@@ -7,10 +7,74 @@
         color: #d4d4d4; 
         padding: 10px; 
         border-radius: 4px;
+        margin-left: 5%;
+        width: 95%;
     }
 
     #role-form input{
         text-transform: none;
+    }
+
+    .radio-group {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .radio-label {
+        display: flex;
+        align-items: center;
+        padding: 0.5em;
+        margin-bottom: 0.5em;
+        border: 1px solid var(--color-cream);
+        color: var(--color-gold-bright);
+        border-radius: 4px;
+        transition: background-color 0.2s, border-color 0.2s;
+        cursor: pointer;
+    }
+
+    .radio-input {
+        position: absolute;
+        opacity: 0;
+    }
+
+    .radio-input:checked + .radio-label {
+        border-color: var(--color-gold);
+    }
+
+    .radio-input:focus + .radio-label {
+      outline: 2px solid var(--color-gold);
+    }
+
+    .radio-inner-circle {
+        display: inline-block;
+        width: 1em;
+        height: 1em;
+        border: 2px solid #888;
+        border-radius: 50%;
+        margin-right: 0.5em;
+        transition: border-color 0.2s;
+        position: relative;
+    }
+
+    .radio-label:hover .radio-inner-circle {
+        border-color: #555;
+    }
+
+    .radio-input:checked + .radio-label .radio-inner-circle {
+        border-color: var(--color-gold);
+    }
+
+    .radio-input:checked + .radio-label .radio-inner-circle::after {
+        content: '';
+        display: block;
+        width: 0.5em;
+        height: 0.5em;
+        background-color: var(--color-gold);
+        border-radius: 50%;
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
     }
 </style>
 {{ end }}
@@ -21,6 +85,29 @@
         Role Name
         <input type="text" name="roleName" />
     </label>
+    <fieldset class="radio-group" style="border: unset; padding: 0; margin-top: 12px">
+        Team
+        <input type="radio" class="radio-input" name="roleTeam" id="team-red" value="Red" />
+        <label for="team-red" class="radio-label">
+            <span class="radio-inner-circle"></span>
+            Only Red
+        </label>
+        <input type="radio" class="radio-input" name="roleTeam" id="team-blue" value="Blue" />
+        <label for="team-blue" class="radio-label">
+            <span class="radio-inner-circle"></span>
+            Only Blue
+        </label>
+        <input type="radio" class="radio-input" name="roleTeam" id="team-shared" value="Shared" />
+        <label for="team-shared" class="radio-label">
+            <span class="radio-inner-circle"></span>
+            Both Red and Blue
+        </label>
+        <input type="radio" class="radio-input" name="roleTeam" id="team-grey" value="Grey" />
+        <label for="team-grey" class="radio-label">
+            <span class="radio-inner-circle"></span>
+            Grey
+        </label>
+    </fieldset>
     <div>
         <pre>hasWon(player, gameState) {</pre>
         <textarea 
@@ -86,7 +173,7 @@
         const form = document.getElementById("role-form");
 
         return {
-            team: 'Shared',
+            team: form['roleTeam'].value,
             name: form['roleName'].value,
             hasWonFunctionText: form['hasWon'].value,
             getEndGameChoicesFunctionText: form['getEndGameChoices'].value,
