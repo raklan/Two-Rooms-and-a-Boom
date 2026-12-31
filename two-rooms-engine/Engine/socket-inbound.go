@@ -448,6 +448,12 @@ func processMessage(roomCode string, playerId string, message []byte) {
 		delete(room, playerId)
 		log.Printf("%s Connection closed and server has stopped tracking websocket connection", funcLogPrefix)
 		return //Return so we don't go back into manageClient
+	case Models.WebsocketMessage_ClientGetPlayer:
+		err := GetOwnPlayer(roomCode, playerId)
+		if err != nil {
+			LogError(funcLogPrefix, err)
+			sendError(room[playerId], err)
+		}
 	case Models.WebsocketMessage_ClientNominateLeader:
 		nomination := Models.NominateLeader{}
 		err := json.Unmarshal(msg.Data, &nomination)

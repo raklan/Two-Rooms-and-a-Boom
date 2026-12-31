@@ -273,6 +273,35 @@ func MarkLobbyAsEnded(roomCode string) error {
 	return err
 }
 
+func GetOwnPlayer(roomCode string, playerId string) error {
+	funcLogPrefix := "==GetOwnPlayer=="
+	log.Printf("%s received request from Player ID [%s] for Player info", funcLogPrefix, playerId)
+
+	gameState, err := getGameStateFromRoomCode(roomCode)
+	if err != nil {
+		LogError(funcLogPrefix, err)
+		return err
+	}
+
+	playerIndex, player := gameState.GetPlayerById(playerId)
+	if playerIndex == -1 {
+		err = fmt.Errorf("could not find player with Id [%s]", playerId)
+		LogError(funcLogPrefix, err)
+		return err
+	}
+	log.Printf("%s found Player '%s' for given ID. Returning", funcLogPrefix, player.Name)
+
+	gamesClientsMutex.Lock()
+	defer gamesClientsMutex.Unlock()
+
+	gamesClients[roomCode][playerId].WriteJSON(Models.WebsocketMessage{
+		Type: Models.WebsocketMessage_PlayerInfo,
+		Data: player,
+	})
+
+	return nil
+}
+
 // #region Round Starting/Ending
 func startNextRound(roomCode string) error {
 	funcLogPrefix := "==StartNextRound=="
@@ -879,6 +908,31 @@ func respondCardShare(roomCode string, respondingId string, accept bool) error {
 		if shareRequest.ShareFullCard {
 			messageForRequester.Role = responder.Role
 			messageForResponder.Role = requester.Role
+
+			err = OnCardShare(requester, responder, &gameState)
+			if err != nil {
+				LogError(funcLogPrefix, err)
+			}
+
+			err = OnCardShare(responder, requester, &gameState)
+			if err != nil {
+				LogError(funcLogPrefix, err)
+			}
+		} else {
+			err = OnColorShare(requester, responder, &gameState)
+			if err != nil {
+				LogError(funcLogPrefix, err)
+			}
+
+			err = OnColorShare(responder, requester, &gameState)
+			if err != nil {
+				LogError(funcLogPrefix, err)
+			}
+		}
+
+		_, err = SaveGameStateToFs(gameState)
+		if err != nil {
+			LogError(funcLogPrefix, err)
 		}
 
 		gamesClients[roomCode][requester.Id].WriteJSON(Models.WebsocketMessage{
@@ -1154,7 +1208,7 @@ func assignRoles(gameState *Models.GameState) {
 			}
 		}
 		if player.Team == Models.PlayerTeam_Grey {
-			gameState.Players[i].Role = "Gambler"
+			gameState.Players[i].Role = "HotPotato"
 		}
 	}
 }

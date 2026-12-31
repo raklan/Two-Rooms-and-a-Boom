@@ -2,6 +2,7 @@ package Models
 
 // The different types of messages the server might send to a client connected via websocket.
 const (
+	WebsocketMessage_ClientGetPlayer         = "GetPlayer"
 	WebsocketMessage_ClientStartGame         = "StartGame"
 	WebsocketMessage_ClientStartRound        = "StartRound"
 	WebsocketMessage_ClientNominateLeader    = "NominateLeader"
@@ -18,6 +19,7 @@ const (
 	WebsocketMessage_Error                   = "Error"
 	WebsocketMessage_LobbyInfo               = "LobbyInfo"
 	WebsocketMessage_GameInfo                = "GameInfo"
+	WebsocketMessage_PlayerInfo              = "PlayerInfo"
 	WebsocketMessage_RoundStart              = "RoundStart"
 	WebsocketMessage_RoundEnd                = "RoundEnd"
 	WebsocketMessage_GameOver                = "GameOver"

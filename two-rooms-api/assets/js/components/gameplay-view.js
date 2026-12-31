@@ -153,6 +153,9 @@ export class GameplayView extends ComponentBase{
             case 'GameInfo':
                 this.handleGameInfo(message.data);
                 break;
+            case 'PlayerInfo':
+                this.handlePlayerInfo(message.data);
+                break;
             case 'RoundStart':
                 this.handleRoundStart(message.data);
                 break;
@@ -215,21 +218,24 @@ export class GameplayView extends ComponentBase{
     }
 
     handleGameInfo(gameInfo){
-        this.player = gameInfo.player;
-
-        this.roomPlayers = gameInfo.occupants.filter(el => el.id !== this.player.id);
-
-        this.childComponents.cardView.setAttribute('team', this.player.team);
-        this.childComponents.cardView.setAttribute('role', this.player.role);
+        this.handlePlayerInfo(gameInfo.player);
+        
         this.childComponents.timerBox.resetTimer();
-
-        this.shadowRoot.getElementById('room-number').innerText = `Room ${this.player.room}`;
 
         if(this.isHost){
             this.shadowRoot.getElementById("start-round").style.visibility = '';
         }else{
             this.shadowRoot.getElementById("start-round").style.visibility = 'hidden';
         }
+    }
+
+    handlePlayerInfo(newPlayer){
+        this.player = newPlayer;
+
+        this.childComponents.cardView.setAttribute('team', this.player.team);
+        this.childComponents.cardView.setAttribute('role', this.player.role);
+
+        this.shadowRoot.getElementById('room-number').innerText = `Room ${this.player.room}`;
     }
 
     handleRoundStart(roundData){
@@ -302,7 +308,9 @@ export class GameplayView extends ComponentBase{
         this.childComponents.sharedCard.setAttribute('role', cardShareInfo.role);
         this.childComponents.sharedCard.parentElement.setAttribute('header', `Showing Role of Player '${cardShareInfo.fromPlayer}'`);
         this.childComponents.sharedCard.parentElement.setAttribute('show', true);
-        showNotification(`Your Card Share request was accepted! Player '${cardShareInfo.fromPlayer}' is a ${cardShareInfo.team} ${cardShareInfo.role}.`, 'Card Share Accepted')
+        showNotification(`Your Card Share request was accepted! Player '${cardShareInfo.fromPlayer}' is a ${cardShareInfo.team} ${cardShareInfo.role}.`, 'Card Share Accepted');
+
+        sendWsMessage(ws, 'GetPlayer', {})
     }
 
     handleCardShareRejected(){

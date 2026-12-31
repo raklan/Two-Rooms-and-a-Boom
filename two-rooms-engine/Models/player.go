@@ -9,12 +9,13 @@ const (
 )
 
 type Player struct {
-	Id           string `json:"id"`
-	Name         string `json:"name"`
-	Team         string `json:"team"`
-	Role         string `json:"role"`
-	Room         int    `json:"room"`
-	IsRoomLeader bool   `json:"isRoomLeader"`
+	Id           string   `json:"id"`
+	Name         string   `json:"name"`
+	Team         string   `json:"team"`
+	Role         string   `json:"role"`
+	Room         int      `json:"room"`
+	Conditions   []string `json:"conditions"`
+	IsRoomLeader bool     `json:"isRoomLeader"`
 }
 
 // Version of the Player struct without Team/Role info. Safe to send to any client

@@ -33,6 +33,34 @@ func HasWon(player Models.Player, gameState Models.GameState) (int, error) {
 	return int(result.ToInteger()), nil
 }
 
+func OnCardShare(player Models.Player, sharedWith Models.Player, gameStatePointer *Models.GameState) error {
+	vm, roleInstance, onCardShareJavascript, err := getFunction(player, "onCardShare")
+	if err != nil {
+		return err
+	}
+
+	_, err = onCardShareJavascript(roleInstance, vm.ToValue(player), vm.ToValue(sharedWith), vm.ToValue(gameStatePointer))
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func OnColorShare(player Models.Player, sharedWith Models.Player, gameStatePointer *Models.GameState) error {
+	vm, roleInstance, onCardShareJavascript, err := getFunction(player, "onColorShare")
+	if err != nil {
+		return err
+	}
+
+	_, err = onCardShareJavascript(roleInstance, vm.ToValue(player), vm.ToValue(sharedWith), vm.ToValue(gameStatePointer))
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
 func GetPendingChoices(player Models.Player, gameState Models.GameState) (string, []string, error) {
 	vm, roleInstance, pendingChoiceFunc, err := getFunction(player, "getEndGameChoices")
 	if err != nil {
